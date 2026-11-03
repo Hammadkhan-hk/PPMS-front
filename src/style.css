@@ -71,3 +71,19 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 [data-theme="dark"] .modal-backdrop{background:#020810b3}
 @media(max-width:767px){.theme-toggle{width:36px;padding:8px}.theme-toggle span{display:none}.topbar-right{gap:8px}}
 @media print{.theme-toggle{display:none}:root[data-theme="dark"]{--page:#fff;--surface:#fff;--raised:#edf3f0;--text:#243b45;--muted:#536872;--border:#d5e0dc;--accent:#245a46;--green-bg:#edf6ef;--green:#326442;--amber-bg:#fff6e4;--amber:#805c19;color-scheme:light}}
+
+/* Larger titles only, shared by light and dark themes. */
+h1,.page-heading h1{font-size:34px;line-height:1.25;letter-spacing:-.8px}
+h2,.panel-head h2{font-size:18px;line-height:1.4}
+h3,.empty h3{font-size:16px;line-height:1.4}
+.stat-label{font-size:13px;line-height:1.4}
+.site-card h2{font-size:22px}
+.drawer-head h2{font-size:24px}
+.quick-panel h2,.auth-card h1{font-size:28px}
+@media(max-width:767px){
+ h1,.page-heading h1{font-size:30px}
+ h2,.panel-head h2{font-size:17px}
+ .stat-label{font-size:12px}
+ .drawer-head h2{font-size:22px}
+ .quick-panel h2,.auth-card h1{font-size:25px}
+}
