@@ -87,3 +87,6 @@ h3,.empty h3{font-size:16px;line-height:1.4}
  .drawer-head h2{font-size:22px}
  .quick-panel h2,.auth-card h1{font-size:25px}
 }
+
+.tank-dialog { margin: auto; width: min(480px, 94vw); max-height: 90dvh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 0; background: var(--surface); color: var(--text); }
+.tank-dialog::backdrop { background: rgb(10 22 32 / 60%); }
