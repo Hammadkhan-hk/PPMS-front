@@ -21,6 +21,7 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const { tank, mode } = editor;
+  const isForm = mode === 'create' || mode === 'edit';
   const locked = !!tank && hasTankRecords(db, tank.id);
   const fuels = db.products.filter((p: Row) => p.category === 'Fuel' && (p.status === 'Active' || tank?.product === p.id));
   const title = {create: 'Add tank', edit: 'Edit tank', view: 'Tank details', delete: 'Delete tank'}[mode];
@@ -61,18 +62,18 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
     close();
   }
 
-  return <dialog ref={dialog} className="tank-dialog" aria-labelledby="tank-dialog-title" onCancel={close}>
-    <div className="drawer-head"><h2 id="tank-dialog-title">{title}</h2><button aria-label="Close dialog" className="icon-button" onClick={close}><X size={18}/></button></div>
+  return <dialog ref={dialog} className={isForm ? "drawer tank-form-drawer" : "tank-dialog"} aria-labelledby="tank-dialog-title" onCancel={close}>
+    <div className="drawer-head"><div>{isForm && <span className="eyebrow">FUELWISE WORKSPACE</span>}<h2 id="tank-dialog-title">{title}</h2></div><button aria-label="Close dialog" className="icon-button" onClick={close}><X size={18}/></button></div>
     {mode === 'view' && tank ? <div className="drawer-body"><dl>
       {Object.entries({'Tank name': tank.name, Site: tank.site, Fuel: productName, 'Capacity (L)': tank.capacity.toLocaleString(), 'Opening stock (L)': tank.opening.toLocaleString(), 'Linked nozzles': db.nozzles.filter((n: Row) => n.tank === tank.id).map((n: Row) => n.name).join(', ') || 'None'}).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl></div> : <form onSubmit={submit}><div className="drawer-body">
       {mode === 'delete' ? <p>{locked ? 'This tank is linked to a nozzle or operational history. Its record must be kept.' : 'Delete ' + tank?.name + ' from ' + tank?.site + '?'}</p> : <>
         <label className="field">Tank name<input name="name" required autoFocus defaultValue={tank?.name} maxLength={100}/></label>
-        <label className="field">Site<select name="site" disabled={locked} defaultValue={tank?.site || (site === 'All Sites' ? sites[0] : site)}>{sites.map(s => <option key={s}>{s}</option>)}</select></label>
-        <label className="field">Fuel product<select name="product" required disabled={locked} defaultValue={tank?.product || ''}><option value="" disabled>Select fuel</option>{fuels.map((p: Row) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="field">Site<select name="site" required defaultValue={tank?.site || (site === 'All Sites' ? sites[0] : site)}>{sites.map(s => <option key={s} disabled={locked && s !== tank?.site}>{s}</option>)}</select></label>
+        <label className="field">Fuel product<select name="product" required defaultValue={tank?.product || ''}><option value="" disabled>Select fuel</option>{fuels.map((p: Row) => <option key={p.id} value={p.id} disabled={locked && p.id !== tank?.product}>{p.name}</option>)}</select></label>
         <label className="field">Capacity (L)<input name="capacity" type="number" required min="0.001" step="any" defaultValue={tank?.capacity}/></label>
         <label className="field">Opening stock (L)<input name="opening" type="number" required disabled={locked} min="0" step="any" defaultValue={tank?.opening ?? 0}/></label>
-        {locked && <p className="helper">Site, fuel, and opening stock are locked because this tank has linked records.</p>}
+        {locked && <p className="helper">Linked records use this site, fuel, and opening stock. You can edit the tank name and capacity.</p>}
       </>}
       {error && <p role="alert" className="form-error">{error}</p>}
     </div><div className="drawer-footer"><button className="button" type="button" onClick={close}>Cancel</button>
