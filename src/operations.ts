@@ -1,0 +1,51 @@
+import { Row, liters, revenue } from './model';
+
+export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive Lubricants'];
+export function fuelKind(product: Row) {
+  if (product.category === 'Lubricant') return 'Receive Lubricants';
+  return /diesel|\b(hsd|lsd|ldo)\b/i.test(product.name + ' ' + product.code) ? 'Receive Diesel' : 'Receive Petrol';
+}
+export function shiftOrder(a: Row, b: Row) {
+  return b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || '')) || String(b.end || '').localeCompare(String(a.end || ''));
+}
+export function lastSales(db: Row, site: string) {
+  const latest = new Map<string, Row>();
+  for (const s of db.shifts.filter((s: Row) => s.status === 'Closed' && (site === 'All Sites' || s.site === site)).sort(shiftOrder)) {
+    if (!latest.has(s.site)) latest.set(s.site, s);
+  }
+  const shifts = [...latest.values()];
+  const ids = new Set(shifts.map(s => s.id));
+  const sum = (records: Row[], value: (r: Row) => number) => records.reduce((n, r) => n + (ids.has(r.shift) && r.status !== 'Void' ? value(r) : 0), 0);
+  return { shifts, total: sum(db.meters, revenue) + sum(db.sales, r => r.qty * r.rate) + sum(db.nfr, r => r.amount) };
+}
+export function receivedLitres(db: Row, tank: string, shift?: string) {
+  return [...db.transactions.filter((r: Row) => r.type === 'Fuel Stock Receipt'), ...(db.receipts || [])]
+    .filter(r => r.tank === tank && r.shift === shift && r.status !== 'Void')
+    .reduce((sum, r) => sum + Number(r.qty), 0);
+}
+export function postReceipt(db: Row, entry: Row) {
+  const product = db.products.find((p: Row) => p.id === entry.product && p.status === 'Active');
+  if (!product || fuelKind(product) !== entry.kind) throw Error('Choose an active product for this receipt.');
+  if (!entry.party || !entry.reference || !entry.date) throw Error('Enter the supplier, delivery reference, and receiving date.');
+  if (!(Number.isFinite(entry.qty) && entry.qty > 0)) throw Error('Enter the quantity actually received.');
+  const shift = db.shifts.find((s: Row) => s.site === entry.site && s.status === 'Open');
+  if (!shift) throw Error('Open a shift for this site before receiving stock.');
+  const pack = entry.kind === 'Receive Lubricants';
+  const tank = db.tanks.find((t: Row) => t.site === entry.site && t.id === entry.tank && t.product === product.id);
+  if (pack && !Number.isSafeInteger(entry.qty)) throw Error('Enter a whole number of packs.');
+  if (!pack) {
+    if (!tank) throw Error('Choose a matching destination tank.');
+    const sold = db.meters.filter((m: Row) => m.shift === shift.id && m.tank === tank.id).reduce((n: number, r: Row) => n + liters(r), 0);
+    if (Number(tank.opening) + receivedLitres(db, tank.id, shift.id) - sold + entry.qty > tank.capacity) throw Error('The quantity exceeds the available tank capacity.');
+  }
+  const next = structuredClone(db);
+  next.receipts ??= [];
+  if (next.receipts.some((r: Row) => r.id === entry.id)) return next;
+  next.receipts.unshift({ ...entry, shift: shift.id, businessDate: shift.date, productName: product.name, pack: pack ? product.pack : '', tankName: tank?.name, status: 'Posted' });
+  if (pack) next.products.find((p: Row) => p.id === product.id).stock = Number(product.stock || 0) + entry.qty;
+  return next;
+}
+export function allocation(total: number, credit: number, card: number, own: number) {
+  const cash = Math.round((total - credit - card - own) * 100) / 100;
+  return { cash, valid: [credit,card,own,cash].every(n => Number.isFinite(n) && n >= 0) };
+}

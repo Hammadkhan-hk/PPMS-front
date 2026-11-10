@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Droplets, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {receivedLitres} from './operations';
 import { Row, sites } from './model';
 
 type Props = {
@@ -13,6 +14,7 @@ type Editor = { mode: 'create' | 'edit' | 'view' | 'delete'; tank?: Row };
 function hasTankRecords(db: Row, id: string) {
   return db.nozzles.some((r: Row) => r.tank === id)
     || db.meters.some((r: Row) => r.tank === id)
+    || (db.receipts || []).some((r: Row) => r.tank === id)
     || db.transactions.some((r: Row) => r.tank === id)
     || db.shifts.some((r: Row) => Object.hasOwn(r.dips || {}, id));
 }
@@ -49,7 +51,7 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
       if (db.tanks.some((t: Row) => t.id !== tank?.id && t.site === station && t.name.trim().toLowerCase() === name.toLowerCase())) return setError('This site already has a tank with that name.');
       if (locked && capacity < tank!.capacity) {
         const relevant = db.shifts.find((s: Row) => s.site === station && s.status === 'Open') || db.shifts.find((s: Row) => s.site === station);
-        const received = db.transactions.filter((t: Row) => t.tank === tank!.id && t.shift === relevant?.id && t.type === 'Fuel Stock Receipt' && t.status !== 'Void').reduce((n: number,t: Row) => n + Number(t.qty), 0);
+        const received = receivedLitres(db, tank!.id, relevant?.id);
         const sold = db.meters.filter((m: Row) => m.tank === tank!.id && m.shift === relevant?.id).reduce((n: number,m: Row) => n + m.closing - m.opening - m.testing, 0);
         if (capacity < Math.max(opening + received - sold, relevant?.dips?.[tank!.id] || 0)) return setError('Capacity must cover the recorded stock in this tank.');
       }

@@ -111,3 +111,11 @@ dialog.tank-form-drawer {
 [data-theme="dark"] .tank-form-drawer::backdrop { background: #020810b3; }
 @keyframes tank-drawer-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { dialog.tank-form-drawer { animation: none; } }
+.ops-summary th,.ops-summary td {text-align:right;vertical-align:middle}
+.ops-summary th:first-child {text-align:left;min-width:150px}
+.ops-summary input {width:105px;padding:8px;text-align:right;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px}
+.ops-controls {flex-wrap:wrap;gap:16px}
+.ops-controls .field {margin:0;min-width:160px}
+.ops-summary small {text-transform:none;font-weight:400}
+.last-shifts summary {cursor:pointer}
+.last-shifts div {margin-top:6px}
