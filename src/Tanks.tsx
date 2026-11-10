@@ -21,7 +21,7 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const { tank, mode } = editor;
-  const isForm = mode === 'create' || mode === 'edit';
+  const usesDrawer = mode !== 'delete';
   const locked = !!tank && hasTankRecords(db, tank.id);
   const fuels = db.products.filter((p: Row) => p.category === 'Fuel' && (p.status === 'Active' || tank?.product === p.id));
   const title = {create: 'Add tank', edit: 'Edit tank', view: 'Tank details', delete: 'Delete tank'}[mode];
@@ -62,8 +62,8 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
     close();
   }
 
-  return <dialog ref={dialog} className={isForm ? "drawer tank-form-drawer" : "tank-dialog"} aria-labelledby="tank-dialog-title" onCancel={close}>
-    <div className="drawer-head"><div>{isForm && <span className="eyebrow">FUELWISE WORKSPACE</span>}<h2 id="tank-dialog-title">{title}</h2></div><button aria-label="Close dialog" className="icon-button" onClick={close}><X size={18}/></button></div>
+  return <dialog ref={dialog} className={usesDrawer ? "drawer tank-form-drawer" : "tank-dialog"} aria-labelledby="tank-dialog-title" onCancel={close}>
+    <div className="drawer-head"><div>{usesDrawer && <span className="eyebrow">FUELWISE WORKSPACE</span>}<h2 id="tank-dialog-title">{title}</h2></div><button aria-label="Close dialog" className="icon-button" onClick={close}><X size={18}/></button></div>
     {mode === 'view' && tank ? <div className="drawer-body"><dl>
       {Object.entries({'Tank name': tank.name, Site: tank.site, Fuel: productName, 'Capacity (L)': tank.capacity.toLocaleString(), 'Opening stock (L)': tank.opening.toLocaleString(), 'Linked nozzles': db.nozzles.filter((n: Row) => n.tank === tank.id).map((n: Row) => n.name).join(', ') || 'None'}).map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl></div> : <form onSubmit={submit}><div className="drawer-body">

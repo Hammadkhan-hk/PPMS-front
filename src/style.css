@@ -93,21 +93,21 @@ h3,.empty h3{font-size:16px;line-height:1.4}
 
 dialog.tank-form-drawer {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 0 0 0 auto;
   margin: 0;
   width: min(520px, 100vw);
   height: 100dvh;
   max-height: 100dvh;
   max-width: 100vw;
   border: 0;
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   padding: 0;
-  box-shadow: 15px 0 50px #12261c1c;
+  box-shadow: -15px 0 50px #12261c1c;
   animation: tank-drawer-enter .18s ease-out;
 }
 .tank-form-drawer[open] { display: flex; flex-direction: column; }
 .tank-form-drawer form { flex: 1; min-height: auto; }
 .tank-form-drawer::backdrop { background: #172d3755; backdrop-filter: blur(2px); }
 [data-theme="dark"] .tank-form-drawer::backdrop { background: #020810b3; }
-@keyframes tank-drawer-enter { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes tank-drawer-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { dialog.tank-form-drawer { animation: none; } }
