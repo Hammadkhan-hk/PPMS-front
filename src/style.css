@@ -111,12 +111,14 @@ dialog.tank-form-drawer {
 [data-theme="dark"] .tank-form-drawer::backdrop { background: #020810b3; }
 @keyframes tank-drawer-enter { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { dialog.tank-form-drawer { animation: none; } }
-.ops-summary th,.ops-summary td {text-align:right;vertical-align:middle}
+.ops-summary th,.ops-summary td {text-align:right;vertical-align:middle;font-size:20px;line-height:1.45;color:var(--text);letter-spacing:normal}
+.ops-summary th {font-weight:600}
+.ops-summary td strong {font-size:inherit;font-weight:700}
 .ops-summary th:first-child {text-align:left;min-width:150px}
-.ops-summary input {width:105px;padding:8px;text-align:right;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px}
+.ops-summary input {width:8em;font-size:20px;line-height:1.4;padding:8px;text-align:right;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px}
 .ops-controls {flex-wrap:wrap;gap:16px}
 .ops-controls .field {margin:0;min-width:160px}
-.ops-summary small {text-transform:none;font-weight:400}
+.ops-summary th small {display:block;font-size:16px;line-height:1.45;text-transform:none;font-weight:400;margin-top:4px}
 .last-shifts summary {cursor:pointer}
 .last-shifts div {margin-top:6px}
 
