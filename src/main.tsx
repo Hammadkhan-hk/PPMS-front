@@ -5,7 +5,7 @@ import{ResponsiveContainer,BarChart,Bar,CartesianGrid,XAxis,YAxis,Tooltip,AreaCh
 import{seed,today,sites,money,number,liters,revenue,balance,outstanding,Row}from'./model';
 import Receiving from './Receiving';
 import ShiftSales from './ShiftSales';
-import {receiptPages,lastSales,lastOperatingDay,receivedLitres} from './operations';
+import {receiptPages,lastSales,salesForShifts,lastOperatingDay,receivedLitres} from './operations';
 import {managerPages,managerView,mergeManager,passwordHash,siteStock} from './manager';
 import Tanks from './Tanks';
 import'./style.css';
@@ -69,7 +69,14 @@ function App(){
  <div className="mini-summary"><span>Fuel revenue <b>{money(fuelTotal)}</b></span><span>Lubricant sales <b>{money(lubeTotal)}</b></span><span>Non-fuel revenue <b>{money(nfrTotal)}</b></span><span>Expenses <b>{money(expenses)}</b></span></div>
  </>}
  function contents(){
- if(manager && page==='Dashboard')return <>{listTop('Station dashboard',site)}<section className="panel"><div className="panel-head"><div><h2>{shift?'Shift open':'Shift closed'}</h2><p>{shift?shift.date+' · '+shift.id:'Open a shift to start recording station activity.'}</p></div><button className="button primary" onClick={()=>open(shift?'Close shift':'Open shift',shift)}>{shift?'Review & close shift':'Open shift'}</button></div></section></>;
+ if(manager && page==='Dashboard'){
+   const day=lastOperatingDay(db.shifts,site);
+   return <>{listTop('Station dashboard',site)}<section className="panel"><div className="panel-head"><div><h2>{shift?'Shift open':'Shift closed'}</h2><p>{shift?shift.date+' · '+shift.id:'Open a shift to start recording station activity.'}</p></div><button className="button primary" onClick={()=>open(shift?'Close shift':'Open shift',shift)}>{shift?'Review & close shift':'Open shift'}</button></div></section>
+     <section className="panel section-gap"><div className="panel-head">
+       <div><h2>Last day sales</h2><p>{day.date || 'No closed shifts yet'}</p></div>
+       {day.date && <strong className="manager-day-total">{money(salesForShifts(db,day.ids))}</strong>}
+     </div></section></>;
+ }
  if(manager&&!shift&&page!=='Nozzle & Meter Readings')return <>{listTop(page,site)}<section className="panel"><div className="panel-head"><p>Open a shift to access this screen.</p><button className="button primary" onClick={()=>go('Dashboard')}>Go to dashboard</button></div></section></>;
  if(page==='Cash and Credit Sales')return <ShiftSales manager={!!manager} key={site} db={db} site={site} save={save} notify={notify}/>;
  if(receiptPages.includes(page))return <Receiving key={page+site} kind={page} db={db} site={site} save={save} notify={notify}/>;

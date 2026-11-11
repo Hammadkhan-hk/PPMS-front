@@ -21,8 +21,11 @@ export function lastSales(db: Row, site: string) {
   }
   const shifts = [...latest.values()];
   const ids = new Set(shifts.map(s => s.id));
+  return {shifts, total: salesForShifts(db, ids)};
+}
+export function salesForShifts(db: Row, ids: Set<string>) {
   const sum = (records: Row[], value: (r: Row) => number) => records.reduce((n, r) => n + (ids.has(r.shift) && r.status !== 'Void' ? value(r) : 0), 0);
-  return { shifts, total: sum(db.meters, revenue) + sum(db.sales, r => r.qty * r.rate) + sum(db.nfr, r => r.amount) };
+  return sum(db.meters, revenue) + sum(db.sales, r => r.qty * r.rate) + sum(db.nfr, r => r.amount);
 }
 export function receivedLitres(db: Row, tank: string, shift?: string) {
   return [...db.transactions.filter((r: Row) => r.type === 'Fuel Stock Receipt'), ...(db.receipts || [])]
