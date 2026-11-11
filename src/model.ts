@@ -22,7 +22,11 @@ export function seed(){
  s.transactions.push({id:`CL-${i}${d}`,site,shift:id,date,type:'Fuel Collection',party:'Daily cash collection',amount:350000-i*50000,account:'A-'+i+'C',method:'Cash',status:'Posted',reference:`COL-${i}${d}`});
  }
  s.nfr.push({id:'NFR-'+i,site,shift:`SH-1104-${i+1}`,date:today,facility:'F-'+i,period:'2026-11',amount:s.facilities[i].rent,received:i===1?0:s.facilities[i].rent,account:'A-'+i+'B',due:'2026-11-05',status:'Posted'});
- });return s;
+ });
+ for (const product of s.products.filter((p:Row)=>p.category==='Lubricant')) {
+   product.stockBySite=Object.fromEntries(sites.map(site=>[site,product.stock/sites.length]));
+ }
+ return s;
 }
 export const money=(n:number)=>'Rs '+Math.round(n||0).toLocaleString('en-PK');
 export const number=(n:number)=>Math.round(n||0).toLocaleString('en-PK');

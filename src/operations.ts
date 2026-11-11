@@ -1,3 +1,4 @@
+import {siteStock} from './manager';
 import { Row, liters, revenue } from './model';
 
 export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive Lubricants'];
@@ -47,7 +48,11 @@ export function postReceipt(db: Row, entry: Row) {
   next.receipts ??= [];
   if (next.receipts.some((r: Row) => r.id === entry.id)) return next;
   next.receipts.unshift({ ...entry, shift: shift.id, businessDate: shift.date, productName: product.name, pack: pack ? product.pack : '', tankName: tank?.name, status: 'Posted' });
-  if (pack) next.products.find((p: Row) => p.id === product.id).stock = Number(product.stock || 0) + entry.qty;
+  if (pack) {
+    const item=next.products.find((p:Row)=>p.id===product.id);
+    item.stock=Number(product.stock||0)+entry.qty;
+    item.stockBySite={...item.stockBySite,[entry.site]:siteStock(db,entry.site,item.id)+entry.qty};
+  }
   return next;
 }
 export function allocation(total: number, credit: number, card: number, own: number) {

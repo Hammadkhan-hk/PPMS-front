@@ -5,10 +5,10 @@ import { allocation, shiftOrder } from './operations';
 export type OpsProps = {db: Row; site: string; save: (next: Row, action: string) => void; notify: (text: string) => void};
 const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const fields = [['credit','Credit Sales'], ['card','QR / Card Payments'], ['own','Own Use / Testing']];
-export default function ShiftSales(props: OpsProps) {
+export default function ShiftSales(props: OpsProps & {manager?:boolean}) {
   const [local,setLocal] = useState(sites[0]);
   const site = props.site === 'All Sites' ? local : props.site;
-  const shifts = props.db.shifts.filter((r: Row) => r.site === site).sort(shiftOrder);
+  const shifts = props.db.shifts.filter((r: Row) => r.site === site && (!props.manager || r.status === 'Open')).sort(shiftOrder);
   const [selected,setSelected] = useState('');
   const shift = shifts.find((s: Row) => s.id === selected) || shifts[0];
   return <><div className="page-heading"><div><h1>Cash and Credit Sales</h1><p>Reconcile metered fuel by product and shift.</p></div></div>
