@@ -12,8 +12,8 @@ export default function ShiftSales(props: OpsProps) {
   const [selected,setSelected] = useState('');
   const shift = shifts.find((s: Row) => s.id === selected) || shifts[0];
   return <><div className="page-heading"><div><h1>Cash and Credit Sales</h1><p>Reconcile metered fuel by product and shift.</p></div></div>
-    <section className="panel"><div className="panel-head ops-controls">{props.site === 'All Sites' && <label className="field">Site<select value={local} onChange={e=>setLocal(e.target.value)}>{sites.map(s=><option key={s}>{s}</option>)}</select></label>}
-    <label className="field">Operating shift · {site}<select value={shift?.id || ''} onChange={e=>setSelected(e.target.value)}>{shifts.map((s: Row)=><option key={s.id} value={s.id}>{s.date} · {s.id} · {s.status}</option>)}</select></label></div>
+    <section className="panel"><div className="filterbar"><div className="filter-right sales-filters">{props.site === 'All Sites' && <label>Site<select value={local} onChange={e=>setLocal(e.target.value)}>{sites.map(s=><option key={s}>{s}</option>)}</select></label>}
+    <label>Operating shift · {site}<select value={shift?.id || ''} onChange={e=>setSelected(e.target.value)}>{shifts.map((s: Row)=><option key={s.id} value={s.id}>{s.date} · {s.id} · {s.status}</option>)}</select></label></div></div>
     {shift ? <Breakdown key={shift.id} {...props} shift={shift}/> : <div className="empty">No shifts recorded for this site.</div>}</section></>;
 }
 function Breakdown({db,shift,save,notify}: OpsProps & {shift: Row}) {
@@ -37,7 +37,7 @@ function Breakdown({db,shift,save,notify}: OpsProps & {shift: Row}) {
     }
     save(next,'Saved sales breakdown · '+shift.id); setDraft({}); notify('Shift sales breakdown saved');
   }
-  return <form onSubmit={submit}><div className="panel-head"><h2>Sales summary in litres</h2></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
+  return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Sales summary in litres</h2></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
     <tbody><tr><th>Total Sales</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? fmt(c.total) : '—'}</td>)}</tr>
     {fields.map(([key,label])=><tr key={key}><th>{label}</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? <input aria-label={c.p.name+' '+label+' in litres'} type="number" min="0" step="any" value={c.values[key]} onChange={e=>setDraft({...draft,[c.p.id]:{...draft[c.p.id],[key]:e.target.value}})}/> : '—'}</td>)}</tr>)}
     <tr><th>Cash Sales</th>{columns.map((c: Row)=><td key={c.p.id}><strong>{c.has ? fmt(c.cash) : '—'}</strong></td>)}</tr></tbody></table></div>

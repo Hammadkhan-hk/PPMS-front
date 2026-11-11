@@ -133,3 +133,8 @@ dialog.tank-form-drawer {
 footer{flex-wrap:wrap;gap:12px}.field{font-size:16px}
 .stat-value,td{font-variant-numeric:tabular-nums}
 @media print{.print-identity{display:flex;align-items:center;gap:16px;margin-bottom:18px}.ppms-signature .logo-light,[data-theme="dark"] .ppms-signature .logo-dark{display:none}.ppms-signature .logo-print{display:block}}
+
+.sales-filters{flex-wrap:wrap;align-items:flex-end;gap:12px}
+.sales-filters label{display:grid;gap:5px;font-size:13px;max-width:100%}
+.sales-filters select{max-width:100%;min-height:36px;font:inherit}
+.panel-head h2.sales-summary-title{font-size:clamp(22px,2vw,26px);line-height:1.3}

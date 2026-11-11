@@ -8,6 +8,11 @@ export function fuelKind(product: Row) {
 export function shiftOrder(a: Row, b: Row) {
   return b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || '')) || String(b.end || '').localeCompare(String(a.end || ''));
 }
+export function lastOperatingDay(shifts: Row[], site: string) {
+  const closed = shifts.filter(s => s.status === 'Closed' && (site === 'All Sites' || s.site === site));
+  const date = closed.reduce((latest, s) => s.date > latest ? s.date : latest, '');
+  return {date, ids: new Set(closed.filter(s => s.date === date).map(s => s.id))};
+}
 export function lastSales(db: Row, site: string) {
   const latest = new Map<string, Row>();
   for (const s of db.shifts.filter((s: Row) => s.status === 'Closed' && (site === 'All Sites' || s.site === site)).sort(shiftOrder)) {
