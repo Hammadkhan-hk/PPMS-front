@@ -4,6 +4,7 @@ import{LayoutDashboard,Fuel,ChartNoAxesCombined,ArrowLeftRight,History,Package,S
 import{ResponsiveContainer,BarChart,Bar,CartesianGrid,XAxis,YAxis,Tooltip,AreaChart,Area,PieChart,Pie,Cell}from'recharts';
 import{seed,today,sites,money,number,liters,revenue,balance,outstanding,Row}from'./model';
 import Receiving from './Receiving';
+import ManagerCharts from './ManagerCharts';
 import ShiftSales from './ShiftSales';
 import {receiptPages,lastSales,salesForShifts,lastOperatingDay,receivedLitres} from './operations';
 import {managerPages,managerView,mergeManager,passwordHash,siteStock} from './manager';
@@ -71,11 +72,28 @@ function App(){
  function contents(){
  if(manager && page==='Dashboard'){
    const day=lastOperatingDay(db.shifts,site);
-   return <>{listTop('Station dashboard',site)}<section className="panel"><div className="panel-head"><div><h2>{shift?'Shift open':'Shift closed'}</h2><p>{shift?shift.date+' · '+shift.id:'Open a shift to start recording station activity.'}</p></div><button className="button primary" onClick={()=>open(shift?'Close shift':'Open shift',shift)}>{shift?'Review & close shift':'Open shift'}</button></div></section>
-     <section className="panel section-gap"><div className="panel-head">
-       <div><h2>Last day sales</h2><p>{day.date || 'No closed shifts yet'}</p></div>
-       {day.date && <strong className="manager-day-total">{money(salesForShifts(db,day.ids))}</strong>}
-     </div></section></>;
+   const selected=(rows:Row[])=>rows.filter(r=>day.ids.has(r.shift)&&r.status!=='Void');
+   const meters=selected(db.meters);
+   const mix=[
+     {name:'Fuel sales',value:meters.reduce((n,r)=>n+revenue(r),0),color:'var(--chart-one)'},
+     {name:'Lubricants',value:selected(db.sales).reduce((n,r)=>n+r.qty*r.rate,0),color:'var(--chart-two)'},
+     {name:'Non-fuel revenue',value:selected(db.nfr).reduce((n,r)=>n+r.amount,0),color:'var(--chart-three)'}
+   ];
+   const closedIds=new Set(db.shifts.filter((s:Row)=>s.status==='Closed'&&s.date<=day.date).map((s:Row)=>s.id));
+   const throughClose=(rows:Row[])=>rows.filter(r=>closedIds.has(r.shift));
+   const ledger={transactions:throughClose(db.transactions),sales:throughClose(db.sales),nfr:throughClose(db.nfr)};
+   const atClose=(record:Row)=>!record.shift||closedIds.has(record.shift);
+   const accounts=db.accounts.filter(atClose), customers=db.customers.filter(atClose);
+   return <><div className="page-heading"><div><h1>Station dashboard</h1><p>{site}{day.date && ' · Last operating day: '+day.date}</p></div>
+     <button className="button primary" onClick={()=>open(shift?'Close shift':'Open shift',shift)}>{shift?'Review & close shift':'Open shift'}</button></div>
+     {day.date ? <>{stats([
+       ['Last day sales',money(salesForShifts(db,day.ids)),Wallet,day.date],
+       ['Fuel sold',number(meters.reduce((n,r)=>n+liters(r),0))+' L',Fuel,'Net volume, excluding testing'],
+       ['Cash & bank balance',money(accounts.reduce((n:number,a:Row)=>n+balance(ledger,a),0)),Building2,'Through '+day.date],
+       ['Customer receivables',money(customers.reduce((n:number,c:Row)=>n+outstanding(ledger,c),0)),Users,'Outstanding through '+day.date]
+     ])}<ManagerCharts meters={meters} products={db.products} mix={mix} date={day.date}/></>
+     : <section className="panel"><div className="panel-head"><div><h2>Last day sales</h2><p>Close a shift to see its sales and fuel performance here.</p></div></div></section>}</>;
+
  }
  if(manager&&!shift&&page!=='Nozzle & Meter Readings')return <>{listTop(page,site)}<section className="panel"><div className="panel-head"><p>Open a shift to access this screen.</p><button className="button primary" onClick={()=>go('Dashboard')}>Go to dashboard</button></div></section></>;
  if(page==='Cash and Credit Sales')return <ShiftSales manager={!!manager} key={site} db={db} site={site} save={save} notify={notify}/>;
