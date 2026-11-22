@@ -32,11 +32,25 @@ export function receivedLitres(db: Row, tank: string, shift?: string) {
     .filter(r => r.tank === tank && r.shift === shift && r.status !== 'Void')
     .reduce((sum, r) => sum + Number(r.qty), 0);
 }
+export function fuelReceiptAmounts(productQty: number, requiredDip: number, actualDip: number, orderQty: number) {
+  if (![productQty,requiredDip,actualDip,orderQty].every(Number.isFinite) || productQty<=0 || requiredDip<=0 || actualDip<0 || orderQty<=0) {
+    throw Error('Enter positive product quantity, order quantity and required dip. Actual dip must be zero or greater.');
+  }
+  const qty=productQty/requiredDip*actualDip;
+  return {dipDifference:actualDip-requiredDip,qty,shortageExcess:qty-orderQty};
+}
 export function postReceipt(db: Row, entry: Row) {
+  if (db.receipts?.some((r:Row)=>r.id===entry.id)) return db;
+  if (entry.kind!=='Receive Lubricants') {
+    if (!entry.vehicleNumber?.trim() || !entry.orderRef?.trim() || !entry.invoiceNumber?.trim() || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.arrivalTime||'') || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.dipTime||'')) {
+      throw Error('Enter vehicle, order and invoice numbers, arrival time and dip time.');
+    }
+    entry={...entry,...fuelReceiptAmounts(entry.productQty,entry.requiredDip,entry.actualDip,entry.orderQty)};
+  }
   const product = db.products.find((p: Row) => p.id === entry.product && p.status === 'Active');
   if (!product || fuelKind(product) !== entry.kind) throw Error('Choose an active product for this receipt.');
   if (!entry.party || !entry.reference || !entry.date) throw Error('Enter the supplier, delivery reference, and receiving date.');
-  if (!(Number.isFinite(entry.qty) && entry.qty > 0)) throw Error('Enter the quantity actually received.');
+  if (!(Number.isFinite(entry.qty) && entry.qty >= 0)) throw Error('Enter the quantity actually received.');
   const shift = db.shifts.find((s: Row) => s.site === entry.site && s.status === 'Open');
   if (!shift) throw Error('Open a shift for this site before receiving stock.');
   const pack = entry.kind === 'Receive Lubricants';
