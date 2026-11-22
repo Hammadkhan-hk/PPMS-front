@@ -49,7 +49,8 @@ export function postReceipt(db: Row, entry: Row) {
   }
   const product = db.products.find((p: Row) => p.id === entry.product && p.status === 'Active');
   if (!product || fuelKind(product) !== entry.kind) throw Error('Choose an active product for this receipt.');
-  if (!entry.party || !entry.reference || !entry.date) throw Error('Enter the supplier, delivery reference, and receiving date.');
+  if (!entry.date) throw Error('Enter the receiving date.');
+  if (entry.kind==='Receive Lubricants' && (!entry.party || !entry.reference)) throw Error('Enter the supplier and delivery reference.');
   if (!(Number.isFinite(entry.qty) && entry.qty >= 0)) throw Error('Enter the quantity actually received.');
   const shift = db.shifts.find((s: Row) => s.site === entry.site && s.status === 'Open');
   if (!shift) throw Error('Open a shift for this site before receiving stock.');
