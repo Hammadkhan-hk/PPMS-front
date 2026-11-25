@@ -17,15 +17,6 @@ function fuelColumns(r:Row) {
   };
 }
 
-const demoReceipts = [
-  {id:'DEMO-PETROL-001',kind:'Receive Petrol',productName:'Petrol',vehicleNumber:'DEMO-101',productQty:10000,requiredDip:1550,actualDip:1546,orderQty:10000},
-  {id:'DEMO-DIESEL-001',kind:'Receive Diesel',productName:'High-Speed Diesel',vehicleNumber:'DEMO-202',productQty:10000,requiredDip:1500,actualDip:1503,orderQty:10000}
-].map(r=>({...r,...fuelReceiptAmounts(r.productQty,r.requiredDip,r.actualDip,r.orderQty),
-  date:'2026-11-22',site:sites[0],orderRef:r.id+'-ORDER',invoiceNumber:r.id+'-INV',
-  arrivalTime:'10:50',dipTime:'12:04',party:'Demo supplier',reference:r.id,
-  tankName:'Demo tank',status:'Demo',shift:'—'
-}));
-
 export default function Receiving(props: OpsProps & {kind:string}) {
   const {db,site,kind}=props;
   const [editor,setEditor]=useState<Row|null>(null);
@@ -35,9 +26,9 @@ export default function Receiving(props: OpsProps & {kind:string}) {
     const product=db.products.find((p:Row)=>p.id===(r.product||tank?.product));
     return {...r,kind:product && fuelKind(product),productName:product?.name,tankName:tank?.name};
   });
-  const records=[...(db.receipts||[]),...legacy,...demoReceipts].filter(r=>r.kind===kind&&(site==='All Sites'||r.site===site)).sort((a,b)=>b.date.localeCompare(a.date));
+  const records=[...(db.receipts||[]),...legacy].filter(r=>r.kind===kind&&(site==='All Sites'||r.site===site)).sort((a,b)=>b.date.localeCompare(a.date));
   return <><div className="page-heading"><div><h1>{kind}</h1><p>{packs?'Receive delivered packs into lubricant stock.':'Receive delivered litres into a station tank.'}</p></div><button className="button primary" onClick={()=>setEditor({})}><Plus size={16}/>Record receipt</button></div>
-    <section className="panel"><div className="panel-head"><div><h2>Receipt history</h2>{!packs&&<p>Demo rows illustrate the calculations and are excluded from stock totals.</p>}</div></div><div className="table-scroll"><table><thead><tr>{(packs?['Delivery reference','Receiving date','Site','Supplier','Product',packs?'Pack size':'Tank','Received','Status','']: [...Object.keys(fuelColumns({})),'Site','Tank','Status','']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{records.map(r=><tr key={r.id}>{!packs?<>{Object.entries(fuelColumns(r)).map(([label,value])=><td key={label}>{value}</td>)}<td>{r.site}</td><td>{r.tankName}</td><td>{r.status}</td></>:<><td><strong>{r.reference||r.id}</strong></td><td>{r.date}</td><td>{r.site}</td><td>{r.party}</td><td>{r.productName}</td><td>{packs?r.pack:r.tankName}</td><td>{r.qty} {packs?'packs':'L'}</td><td>{r.status}</td></>}<td><button className="icon-button" aria-label={'View receipt '+(r.reference||r.id)} onClick={()=>setEditor(r)}><Eye size={16}/></button></td></tr>)}</tbody></table></div>{!records.length&&<div className="empty">No receipts recorded for this selection.</div>}</section>
+    <section className="panel"><div className="panel-head"><div><h2>Receipt history</h2></div></div><div className="table-scroll"><table><thead><tr>{(packs?['Delivery reference','Receiving date','Site','Supplier','Product',packs?'Pack size':'Tank','Received','Status','']: [...Object.keys(fuelColumns({})),'Site','Tank','Status','']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{records.map(r=><tr key={r.id}>{!packs?<>{Object.entries(fuelColumns(r)).map(([label,value])=><td key={label}>{value}</td>)}<td>{r.site}</td><td>{r.tankName}</td><td>{r.status}</td></>:<><td><strong>{r.reference||r.id}</strong></td><td>{r.date}</td><td>{r.site}</td><td>{r.party}</td><td>{r.productName}</td><td>{packs?r.pack:r.tankName}</td><td>{r.qty} {packs?'packs':'L'}</td><td>{r.status}</td></>}<td><button className="icon-button" aria-label={'View receipt '+(r.reference||r.id)} onClick={()=>setEditor(r)}><Eye size={16}/></button></td></tr>)}</tbody></table></div>{!records.length&&<div className="empty">No receipts recorded for this selection.</div>}</section>
     {editor&&<ReceiptDrawer {...props} record={editor} close={()=>setEditor(null)}/>}</>;
 }
 function ReceiptDrawer({db,site,kind,record,close,save,notify}:OpsProps & {kind:string;record:Row;close:()=>void}) {
