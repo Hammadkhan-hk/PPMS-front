@@ -238,3 +238,16 @@ footer{flex-wrap:wrap;gap:12px}.field{font-size:16px}
 .dashboard-report tfoot{font-weight:600;border-top:1px solid var(--border)}
 .report-error{padding:16px 24px;color:var(--text)}
 @media(max-width:600px){.report-filter{padding:0 16px 16px}.report-filter label{flex:1 1 140px;min-width:0}.dashboard-report .panel-head{align-items:flex-start}}
+/* Shared dashboard period, refined meter hierarchy */
+.dashboard-report .meter-summary-table{min-width:820px;width:100%;table-layout:auto}
+.dashboard-report .meter-summary-table th{padding:16px 24px;text-align:right;white-space:nowrap;background:var(--hover);font-size:13px;letter-spacing:.035em}
+.dashboard-report .meter-summary-table td{padding:20px 24px;text-align:right;white-space:nowrap;font-size:16px;line-height:1.5}
+.dashboard-report .meter-summary-table th:first-child,.dashboard-report .meter-summary-table td:first-child{text-align:left}
+.dashboard-report .meter-summary-table td:first-child{min-width:210px}
+.dashboard-report .meter-summary-table tbody tr:hover{background:var(--hover)}
+.dashboard-report .meter-summary-table td:nth-child(5),.dashboard-report .meter-summary-table td:nth-child(6){font-weight:600}
+.dashboard-report .meter-summary-table tfoot{background:var(--hover)}
+.dashboard-report .meter-summary-table tfoot td{border-top:2px solid var(--border)}
+.meter-note{font-size:13px;color:var(--muted);line-height:1.6;margin:0;padding:16px 24px}
+.expense-report-head{border-top:1px solid var(--border)}
+@media(max-width:600px){.dashboard-report .meter-summary-table td,.dashboard-report .meter-summary-table th{padding:16px}.meter-note{padding:16px}}

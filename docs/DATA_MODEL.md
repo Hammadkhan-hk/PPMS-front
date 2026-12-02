@@ -44,6 +44,8 @@ All proposed business tables receive UUID id, organization_id, created_at, updat
 ## Derived views
 meter_period_summary: filter linked shift business_date inclusively and site membership; partition by nozzle/product, take first opening/last closing by business_date, opened_at, segment_sequence; sum testing and (closing-opening-testing), and sum segment net*rate. Include active nozzles with no readings as null boundaries. Do not use mutable product price for historical revenue.
 
+Report queries accept the shared top dashboard date range; Last day additionally restricts to the selected closed shift IDs. No persisted model changes are needed for this UI filter.
+
 expense_period_detail: posted Expense transactions with linked account, shift business_date, method, description/notes/reference. Aggregate amounts without creating postings.
 
 account_balance: opening + explicit account movements, NFR received and cash lubricant sales. Fuel meter revenue and litre allocations are not independently bank receipts; prevent double counting. A future balanced ledger design needs explicit approval and reconciliation before replacing these rules.

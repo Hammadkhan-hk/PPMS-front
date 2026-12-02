@@ -1,6 +1,6 @@
 # PPMS — Software Requirements Specification
 
-Revision: 2026-12-03. Baseline: published v22 plus dashboard range reports in this change.
+Revision: 2026-12-03. Baseline: v23 plus unified dashboard filters and refined meter table.
 Owner: PPMS product owner. This file records implemented behavior; proposed backend work is explicitly marked. Update it alongside feature changes. See DATA_MODEL.md and CHANGELOG.md.
 
 ## Purpose and scope
@@ -31,8 +31,8 @@ Petrol Pump Management System supports station operations, metered fuel sales, p
 | HIST-01 | History | Shift reports, audit entries, price history and source/version history. These are not a general database rollback system. |
 | DASH-01 | Admin dashboard | Site and period analytics, fuel graph, revenue breakdown, balances, receivables, station overview and recent transactions. Latest-shift card is explicitly independent of period totals. |
 | DASH-02 | Manager dashboard | Minimal last closed business-day cards and graphs, assigned site only, shift open/close action. These remain last-day views when report dates change. |
-| DASH-03 | Meter report | Both dashboards have a separate shared report filter: last operating day by default, or inclusive start/end business dates. Filter applies to meter and expense tables only. Admin honors selected site; manager only assigned site. |
-| DASH-04 | Meter columns | Nozzle/product, opening, current (closing), testing, net litres, revenue. Group by nozzle and product; first opening and last closing in chronological shift order; original array order resolves same-shift rate segments. Show actual boundary dates. Sum segment testing, net and recorded-rate revenue. Never calculate period revenue at today's rate. |
+| DASH-03 | Meter report | Both dashboards use a single top period filter for meter and expense tables: Last day sales, Last 7 days, This month or inclusive custom dates. No separate Period selector in the report. Manager defaults to last day; manager cards/graphs retain their explicit last-day scope. Last day includes closed shift IDs only. Admin honors selected site; manager only assigned site. |
+| DASH-04 | Meter columns | Nozzle/product, opening, closing, testing, net litres, revenue. Group by nozzle and product; first opening and last closing in chronological shift order; original array order resolves same-shift rate segments. Show actual boundary dates. Sum segment testing, net and recorded-rate revenue. Never calculate period revenue at today's rate. |
 | DASH-05 | Missing/range data | Active nozzles without readings show dashes, not invented opening values. Historical readings remain even if nozzle inactive. No carry-forward from outside the range. Invalid/empty dates display an error and hide report results. Voided readings/expenses excluded. Open-shift readings included in custom ranges. |
 | DASH-06 | Expense details | Same range/site as meter table. Business date, shift, description, type, notes, site, payment method/account, reference and amount. All matching expenses shown, with count/total. Read-only report does not post or deduct money again. |
 
@@ -55,7 +55,7 @@ Preserve existing browser data on upgrades. One-time sample fixtures are tagged 
 2. After-midnight entry uses shift business date; inclusive boundaries select expected rows.
 3. Different site and void entries are excluded; assigned manager cannot select another site.
 4. Empty/invalid range, inactive historical nozzle and active nozzle without readings handled explicitly.
-5. Expense table uses identical dates and site; changing report dates leaves existing manager cards last-day.
+5. Expense table uses identical dates and site; changing the top dashboard filter updates both tables while existing manager cards remain last-day.
 6. Source docs and data-model mapping change in the same commit as functionality.
 
 ## Future work (not implemented)

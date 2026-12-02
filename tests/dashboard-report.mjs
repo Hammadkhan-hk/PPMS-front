@@ -9,3 +9,5 @@ assert.equal(row.opening,100);assert.equal(row.closing,250);assert.equal(row.tes
 const single=reportData(db,'A','2026-11-30','2026-11-30');assert.equal(single.rows.find(r=>r.nozzle==='n').closing,200);
 assert.equal(reportData(db,'A','2026-12-02','2026-11-30').expenses.length,0);assert.ok(reportData(db,'A','','').rows.every(r=>r.records.length===0));
 console.log('Passed: business dates, inclusive boundaries, historic rates, site scope, void exclusion, inactive history, empty nozzles and invalid ranges.');
+
+const closedOnly=reportData(db,'A','2026-11-30','2026-12-01',new Set(['s1']));assert.equal(closedOnly.rows.find(r=>r.nozzle==='n').closing,200);assert.equal(closedOnly.rows.find(r=>r.nozzle==='n').revenue,950);

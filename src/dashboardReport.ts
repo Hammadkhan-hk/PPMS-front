@@ -1,9 +1,9 @@
 import type {Row} from './model';
 
-export function reportData(db:Row, site:string, from:string, to:string) {
+export function reportData(db:Row, site:string, from:string, to:string, shiftIds?:Set<string>) {
  const shifts=new Map<string,Row>(db.shifts.map((s:Row)=>[s.id,s]));
  const dateOf=(r:Row)=>shifts.get(r.shift)?.date || r.businessDate || r.date || '';
- const included=(r:Row)=>!!from&&!!to&&from<=to&&r.status!=='Void'&&(site==='All Sites'||r.site===site)&&dateOf(r)>=from&&dateOf(r)<=to;
+ const included=(r:Row)=>!!from&&!!to&&from<=to&&r.status!=='Void'&&(!shiftIds||shiftIds.has(r.shift))&&(site==='All Sites'||r.site===site)&&dateOf(r)>=from&&dateOf(r)<=to;
  const meters=db.meters.map((r:Row,index:number)=>({...r,_index:index})).filter(included).sort((a:Row,b:Row)=>dateOf(a).localeCompare(dateOf(b))||String(shifts.get(a.shift)?.start||'').localeCompare(String(shifts.get(b.shift)?.start||''))||a._index-b._index);
  const nozzles=db.nozzles.filter((n:Row)=>(site==='All Sites'||n.site===site)&&(n.status==='Active'||meters.some((m:Row)=>m.nozzle===n.id)));
  const groups=new Map<string,Row>();

@@ -1,5 +1,11 @@
 # PPMS change history
 
+## 2026-12-03 — Unified dashboard filter
+- Removed report-local Period control; both tables follow top dashboard date/site selection.
+- Added the same top filter to manager dashboard, retaining last-day cards/graphs.
+- Last day reports restrict records to closed shifts.
+- Refined meter table spacing, numeric alignment, closing label, boundary dates and totals.
+
 ## 2026-12-03 — Dashboard period reports
 - Added shared meter and expense report to admin and manager dashboards, assigned-site scoped for managers.
 - Last operating day default and inclusive custom dates; first opening/last closing with boundary dates, testing/net/revenue totals using stored rates.
