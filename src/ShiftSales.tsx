@@ -5,7 +5,7 @@ import { allocation, shiftOrder } from './operations';
 export type OpsProps = {db: Row; site: string; save: (next: Row, action: string) => void; notify: (text: string) => void};
 const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const fields = [['credit','Credit Sales'], ['card','QR / Card Payments'], ['own','Own Use / Testing']];
-export default function ShiftSales(props: OpsProps & {manager?:boolean}) {
+export default function ShiftSales(props: OpsProps & {manager?:boolean;onExpense:(shift:Row)=>void}) {
   const [local,setLocal] = useState(sites[0]);
   const site = props.site === 'All Sites' ? local : props.site;
   const shifts = props.db.shifts.filter((r: Row) => r.site === site && (!props.manager || r.status === 'Open')).sort(shiftOrder);
@@ -16,7 +16,7 @@ export default function ShiftSales(props: OpsProps & {manager?:boolean}) {
     <label>Operating shift · {site}<select value={shift?.id || ''} onChange={e=>setSelected(e.target.value)}>{shifts.map((s: Row)=><option key={s.id} value={s.id}>{s.date} · {s.id} · {s.status}</option>)}</select></label></div></div>
     {shift ? <Breakdown key={shift.id} {...props} shift={shift}/> : <div className="empty">No shifts recorded for this site.</div>}</section></>;
 }
-function Breakdown({db,shift,save,notify}: OpsProps & {shift: Row}) {
+function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onExpense:(shift:Row)=>void}) {
   const [draft,setDraft] = useState<Row>({});
   const meters = db.meters.filter((m: Row) => m.shift === shift.id);
   const columns = db.products.filter((p: Row) => p.category === 'Fuel' && (p.status === 'Active' || meters.some((m: Row)=>m.product===p.id))).map((p: Row) => {
@@ -25,9 +25,13 @@ function Breakdown({db,shift,save,notify}: OpsProps & {shift: Row}) {
     const total = rows.reduce((n: number,r: Row)=>n+r.closing-r.opening,0);
     const testing = rows.reduce((n: number,r: Row)=>n+Number(r.testing||0),0);
     const values = {credit:0, card:0, own:testing, ...db.allocations?.[shift.id]?.[p.id], ...draft[p.id]};
-    return {p, nozzles, has: !!rows.length, total, testing, values, ...allocation(total, Number(values.credit), Number(values.card), Number(values.own))};
+    const grossAmount=rows.reduce((n:number,r:Row)=>n+(r.closing-r.opening)*r.rate,0);
+    return {unitRate:total?grossAmount/total:0,p, nozzles, has: !!rows.length, total, testing, values, ...allocation(total, Number(values.credit), Number(values.card), Number(values.own))};
   });
   const invalid = columns.filter((c: Row)=>c.has && !c.valid);
+  const cashAmount=columns.filter((c:Row)=>c.has).reduce((n:number,c:Row)=>n+c.cash*c.unitRate,0);
+  const expenses=db.transactions.filter((r:Row)=>r.site===shift.site&&r.shift===shift.id&&r.type==='Expense'&&r.status!=='Void');
+  const expenseAmount=expenses.reduce((n:number,r:Row)=>n+Number(r.amount),0);
   function submit(e: React.FormEvent) {
     e.preventDefault(); if (invalid.length) return;
     const next = structuredClone(db); next.allocations ??= {}; next.allocations[shift.id] = {};
@@ -37,9 +41,17 @@ function Breakdown({db,shift,save,notify}: OpsProps & {shift: Row}) {
     }
     save(next,'Saved sales breakdown · '+shift.id); setDraft({}); notify('Shift sales breakdown saved');
   }
-  return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Sales summary in litres</h2></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
+  return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Sales summary in litres</h2><button type="button" className="button" disabled={shift.status!=='Open'} onClick={()=>onExpense(shift)}>Other Exp</button></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
     <tbody><tr><th>Total Sales</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? fmt(c.total) : '—'}</td>)}</tr>
     {fields.map(([key,label])=><tr key={key}><th>{label}</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? <input aria-label={c.p.name+' '+label+' in litres'} type="number" min="0" step="any" value={c.values[key]} onChange={e=>setDraft({...draft,[c.p.id]:{...draft[c.p.id],[key]:e.target.value}})}/> : '—'}</td>)}</tr>)}
     <tr><th>Cash Sales</th>{columns.map((c: Row)=><td key={c.p.id}><strong>{c.has ? fmt(c.cash) : '—'}</strong></td>)}</tr></tbody></table></div>
+    <div className="expense-summary">
+      <h2>Cash after expenses (PKR)</h2>
+      <dl><div><dt>Cash sales amount</dt><dd>{invalid.length?'—':'Rs '+fmt(cashAmount)}</dd></div>
+      <div><dt>Other expenses</dt><dd>Rs {fmt(expenseAmount)}</dd></div>
+      <div><dt>Net after expenses</dt><dd><strong>{invalid.length?'—':'Rs '+fmt(cashAmount-expenseAmount)}</strong></dd></div></dl>
+      <p>Cash litres use each product’s weighted average recorded selling rate. Expenses include cash and bank expenses for this shift.</p>
+      {!!expenses.length&&<details><summary>View expenses ({expenses.length})</summary>{expenses.map((r:Row)=><div className="expense-line" key={r.id}><span>{r.party} · {r.reference}</span><strong>Rs {fmt(Number(r.amount))}</strong></div>)}</details>}
+    </div>
     <div className="panel-head ops-controls"><p role="status">{invalid.length ? 'Deductions exceed total sales or contain an invalid quantity for '+invalid.map((c: Row)=>c.p.name).join(', ')+'.' : 'Own Use / Testing starts with testing litres from meter readings.'}</p><button className="button primary" disabled={!meters.length || !!invalid.length}>Save breakdown</button></div></form>;
 }
