@@ -1,5 +1,10 @@
 # PPMS change history
 
+## 2026-12-03 — Dated report demo data
+- Added eight dated reporting days ending on the first-load Pakistan date, with varying petrol/diesel meter readings, stored rates and expenses.
+- Additive migration with stable IDs and one-time marker; preserves existing records. Dedicated inactive history assets do not add live shift tasks.
+- Verified top-filter report date inputs and different range totals.
+
 ## 2026-12-03 — Unified dashboard filter
 - Removed report-local Period control; both tables follow top dashboard date/site selection.
 - Added the same top filter to manager dashboard, retaining last-day cards/graphs.

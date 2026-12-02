@@ -48,7 +48,7 @@ Petrol Pump Management System supports station operations, metered fuel sales, p
 - Reports format two decimal places; calculations retain existing JS numeric precision. Exact decimal storage and rounding policy required for production.
 
 ## Data and quality requirements
-Preserve existing browser data on upgrades. One-time sample fixtures are tagged SAMPLE- and guarded by sampleDataVersion; never duplicate on reload. Accessible labels, theme contrast, responsive horizontal table scrolling and readable 16px report values/14px headers. No unrelated screen redesign.
+Preserve existing browser data on upgrades. One-time sample fixtures are tagged SAMPLE- and guarded by sampleDataVersion; never duplicate on reload. An additive demoWeekVersion=1 fixture adds eight business dates (previous seven days plus today at first load), varied petrol/diesel meter readings and expenses. Dedicated inactive demo history nozzles/tanks avoid adding live shift requirements. Existing records are preserved; fixture dates do not move on later reloads. Accessible labels, theme contrast, responsive horizontal table scrolling and readable 16px report values/14px headers. No unrelated screen redesign.
 
 ## Acceptance checks for range reports
 1. Two days with differing rates show first opening/last closing and sum both rates correctly.

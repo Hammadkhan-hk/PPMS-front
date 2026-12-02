@@ -27,7 +27,7 @@ All proposed business tables receive UUID id, organization_id, created_at, updat
 | receipts | stock_receipts | site_id, shift_id, business_date, receipt_date, kind, product_id, tank_id (fuel), qty, order_qty, product_qty, required_dip, actual_dip, arrival_time, dip_time, vehicle_number, order_ref, invoice_number, supplier, reference, status. |
 | products.stock/stockBySite | stock_movements / inventory view | Product/site opening, incoming receipt, outgoing sale and adjustments. Replace duplicated mutable totals with movement-derived quantities. |
 | audit | audit_events | organization_id, site_id, actor_user_id, entity_type/id, action, timestamp, before/after and reason; append-only server generated. |
-| sampleDataVersion | migration metadata | Prototype fixture marker only; exclude fixtures from production import unless explicitly selected. |
+| sampleDataVersion, demoWeekVersion, demoWeekEndDate | migration metadata | Prototype fixture marker only; exclude fixtures from production import unless explicitly selected. |
 
 ## Relationships and constraints
 - Organization owns sites and products; membership authorizes site access.

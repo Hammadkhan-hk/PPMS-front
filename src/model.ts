@@ -1,4 +1,5 @@
 import {addSampleData} from './sampleData';
+import {addDemoWeek} from './demoWeek';
 export type Row = Record<string, any>;
 export const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});
 export const sites=['hascol10'];
@@ -14,7 +15,7 @@ export function seed():Row {
 export function loadWorkspace(storage:Storage):Row {
  const saved=storage.getItem(storageKey);
  if(saved) {
-  const workspace=addSampleData(JSON.parse(saved),today);
+  const workspace=addDemoWeek(addSampleData(JSON.parse(saved),today),today);
   storage.setItem(storageKey,JSON.stringify(workspace));
   storage.removeItem('fuelwise-v1');
   return workspace;
@@ -25,6 +26,7 @@ export function loadWorkspace(storage:Storage):Row {
   try {workspace.profile=JSON.parse(previous).profile||workspace.profile} catch {}
  }
  addSampleData(workspace,today);
+ addDemoWeek(workspace,today);
  storage.setItem(storageKey,JSON.stringify(workspace));
  storage.removeItem('fuelwise-v1');
  return workspace;
