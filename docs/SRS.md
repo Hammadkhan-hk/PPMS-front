@@ -1,0 +1,62 @@
+# PPMS — Software Requirements Specification
+
+Revision: 2026-12-03. Baseline: published v22 plus dashboard range reports in this change.
+Owner: PPMS product owner. This file records implemented behavior; proposed backend work is explicitly marked. Update it alongside feature changes. See DATA_MODEL.md and CHANGELOG.md.
+
+## Purpose and scope
+Petrol Pump Management System supports station operations, metered fuel sales, packaged lubricant sales, non-fuel revenue, stock receipts, customer credit and cash/bank records. React 19/TypeScript/Vite, Recharts, lucide icons and theme CSS implement the current browser-local prototype. Currency PKR; fuel in litres, dips in mm, lubricants in packs. PPMS branding, responsive navigation and light/dark themes are retained.
+
+## Roles and access
+- Portal Admin: all sites; site settings, managers, products/pricing, tanks, nozzles, receipts and operational/financial screens.
+- Operation Manager: assigned site only; Dashboard, Nozzle & Meter Readings, Cash and Credit Sales, Stock Reconciliation, Transactions, Shift History, Lubricant Sales, NFR Entry, Accounts and Customers. The shared product catalog is visible; manager management and receiving pages are absent.
+- Manager dashboard and nozzle screen remain accessible without an open shift. Other manager screens require an open site shift.
+- Current login/session and site restrictions run in the browser. They are not server-enforced authorization. Production auth and row-level security are future requirements.
+
+## Functional requirements
+| ID | Area | Current behavior |
+| --- | --- | --- |
+| AUTH-01 | Authentication | Demo login, recovery/reset UI, profile editing, logout in navigation including mobile. No production email delivery service. |
+| SITE-01 | Sites/managers | Admin manages site settings and operation manager accounts/assignments/status. Current seeded site hascol10 and manager Nazar Khan. |
+| CAT-01 | Products | Fuel and packaged lubricants maintained separately; price history retained. Fuel price changes split readings into rate periods, preserving historical rates. |
+| TANK-01 | Tanks | Tank create, view, edit and status controls using right-side drawers; nozzle links to a tank/product/site. |
+| SHIFT-01 | Shift lifecycle | One open shift per site; explicit operating date independent of close timestamp. Closing checks nozzle final readings and physical tank dips. Reopen latest shift requires a reason and no other open shift. |
+| METER-01 | Meter readings | Record closing/testing per nozzle and rate period; carry forward readings across shifts. Net litres = closing − opening − testing; revenue = net litres × recorded rate. |
+| CASH-01 | Cash/credit | Per-product and shift litres summary: gross, credit, QR/card, own use/testing and residual cash. Inputs cannot produce negative cash. Testing initializes own use. |
+| EXP-01 | Other expenses | Cash/credit screen opens the shared Expense transaction drawer tied to the selected open shift. Net cash after expenses uses cash litres valued at weighted recorded rate less all non-void shift expenses (cash and bank). Expense posting affects account balance once. |
+| LUBE-01 | Lubricants | Pack-based sales, cash/account or customer credit; site stock and sale rate retained. No nozzle required. |
+| NFR-01 | NFR | Admin facility setup (e.g. car wash, ATM, mart); site revenue entries track amount, received, due and account. |
+| STOCK-01 | Stock | Reconcile physical tank dips against opening stock + receipts − net metered sales for shift. |
+| RECV-01 | Receiving | Separate Petrol, Diesel and Lubricants pages. Fuel: date, vehicle, order/invoice, product quantity, arrival/dip times, required/actual dip, difference, received, order quantity and shortage/excess. Supplier/delivery reference optional for fuel; required for lubricant receipts. |
+| FIN-01 | Finance | Transactions, accounts/ledgers, customers/vehicles and receivables. Voiding preserves records and requires open related shift. Account balances derive from posted transactions, lubricant sales and NFR receipts. Meter revenue is not automatically a cash collection transaction. |
+| HIST-01 | History | Shift reports, audit entries, price history and source/version history. These are not a general database rollback system. |
+| DASH-01 | Admin dashboard | Site and period analytics, fuel graph, revenue breakdown, balances, receivables, station overview and recent transactions. Latest-shift card is explicitly independent of period totals. |
+| DASH-02 | Manager dashboard | Minimal last closed business-day cards and graphs, assigned site only, shift open/close action. These remain last-day views when report dates change. |
+| DASH-03 | Meter report | Both dashboards have a separate shared report filter: last operating day by default, or inclusive start/end business dates. Filter applies to meter and expense tables only. Admin honors selected site; manager only assigned site. |
+| DASH-04 | Meter columns | Nozzle/product, opening, current (closing), testing, net litres, revenue. Group by nozzle and product; first opening and last closing in chronological shift order; original array order resolves same-shift rate segments. Show actual boundary dates. Sum segment testing, net and recorded-rate revenue. Never calculate period revenue at today's rate. |
+| DASH-05 | Missing/range data | Active nozzles without readings show dashes, not invented opening values. Historical readings remain even if nozzle inactive. No carry-forward from outside the range. Invalid/empty dates display an error and hide report results. Voided readings/expenses excluded. Open-shift readings included in custom ranges. |
+| DASH-06 | Expense details | Same range/site as meter table. Business date, shift, description, type, notes, site, payment method/account, reference and amount. All matching expenses shown, with count/total. Read-only report does not post or deduct money again. |
+
+## Calculation contracts
+- Gross metered litres = closing − opening. Net = gross − testing. Period net/revenue sum each rate segment; this also avoids assuming continuity across missing records.
+- Cash litres = gross − credit − QR/card − own use/testing.
+- Cash amount uses per-product weighted gross-litre rate; net after expenses subtracts posted Expense amounts.
+- Receiving dip difference = actual dip − required dip.
+- Actual received = product quantity ÷ required dip × actual dip. Required dip > 0.
+- Shortage/excess = actual received − order quantity (negative shortage, positive excess).
+- Customer outstanding = opening + credit sales − payments (including credit lubricant sales).
+- Report date comes from linked shift.date; fallback businessDate/date supports legacy records. Shift close timestamp never decides sales day.
+- Reports format two decimal places; calculations retain existing JS numeric precision. Exact decimal storage and rounding policy required for production.
+
+## Data and quality requirements
+Preserve existing browser data on upgrades. One-time sample fixtures are tagged SAMPLE- and guarded by sampleDataVersion; never duplicate on reload. Accessible labels, theme contrast, responsive horizontal table scrolling and readable 16px report values/14px headers. No unrelated screen redesign.
+
+## Acceptance checks for range reports
+1. Two days with differing rates show first opening/last closing and sum both rates correctly.
+2. After-midnight entry uses shift business date; inclusive boundaries select expected rows.
+3. Different site and void entries are excluded; assigned manager cannot select another site.
+4. Empty/invalid range, inactive historical nozzle and active nozzle without readings handled explicitly.
+5. Expense table uses identical dates and site; changing report dates leaves existing manager cards last-day.
+6. Source docs and data-model mapping change in the same commit as functionality.
+
+## Future work (not implemented)
+Supabase Auth, PostgreSQL relational schema, tenant/site RLS, server-side shift/posting validations, immutable audit records, migrations, backup/restore and transactional financial posting. The current browser state is not a production database. See DATA_MODEL.md for the proposed model and migration boundaries.
