@@ -44,7 +44,7 @@ All proposed business tables receive UUID id, organization_id, created_at, updat
 ## Derived views
 meter_period_summary: filter linked shift business_date inclusively and site membership; partition by nozzle/product, take first opening/last closing by business_date, opened_at, segment_sequence; sum testing and (closing-opening-testing), and sum segment net*rate. Include active nozzles with no readings as null boundaries. Do not use mutable product price for historical revenue.
 
-Report queries accept the shared top dashboard date range; Last day additionally restricts to the selected closed shift IDs. No persisted model changes are needed for this UI filter.
+Report queries accept the shared top dashboard date range; Last day additionally restricts to the selected closed shift IDs. No persisted model changes are needed for this UI filter. All period-filtered dashboard records use the same business-date predicate as the report. Recorded-day coverage is derived from distinct shift business dates.
 
 expense_period_detail: posted Expense transactions with linked account, shift business_date, method, description/notes/reference. Aggregate amounts without creating postings.
 

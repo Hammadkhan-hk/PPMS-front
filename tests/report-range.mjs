@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+await build({entryPoints:['src/reportRange.ts'],bundle:true,platform:'node',format:'esm',outfile:'/tmp/ppms-report-range.mjs'});
+const {presetRange,inReportRange}=await import('/tmp/ppms-report-range.mjs');
+assert.deepEqual(presetRange('Last 7 days','2026-12-04','2026-01-01','2026-01-02'),{from:'2026-11-28',to:'2026-12-04'});
+assert.deepEqual(presetRange('This month','2026-12-04','',''),{from:'2026-12-01',to:'2026-12-04'});
+assert.deepEqual(presetRange('Custom range','2026-12-04','2026-11-01','2026-11-05'),{from:'2026-11-01',to:'2026-11-05'});
+const db={shifts:[{id:'s',date:'2026-11-28'}]};
+assert.equal(inReportRange(db,{site:'A',shift:'s',date:'2026-11-29'},'A','2026-11-28','2026-11-28'),true);
+assert.equal(inReportRange(db,{site:'A',shift:'s',date:'2026-11-29'},'A','2026-11-29','2026-11-29'),false);
+console.log('Passed preset/custom separation and shared business-date boundaries.');

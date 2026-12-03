@@ -1,5 +1,11 @@
 # PPMS change history
 
+## 2026-12-04 — Consistent dashboard ranges
+- Resolve preset dates directly from selected period; stale custom dates cannot override Last 7 days.
+- Share business-date filtering across dashboard totals and meter/expense reports.
+- Show recorded-day/readings coverage per nozzle to distinguish incomplete data from the selected window.
+- Preserve all stored records.
+
 ## 2026-12-03 — Dated report demo data
 - Added eight dated reporting days ending on the first-load Pakistan date, with varying petrol/diesel meter readings, stored rates and expenses.
 - Additive migration with stable IDs and one-time marker; preserves existing records. Dedicated inactive history assets do not add live shift tasks.
