@@ -59,5 +59,8 @@ account_balance: opening + explicit account movements, NFR received and cash lub
 6. Replace storage calls with typed repositories and generated database types. Keep presentation/components independent of persistence. Explicit migration must avoid overwriting existing browser data.
 7. Test cross-tenant/site denial, inactive users, concurrent posting/close, idempotency, financial reconciliation, backup and restore before production cutover.
 
+## Dashboard balance cutoff
+Balances and receivables include opening balances plus non-void ledger movements through the selected end business date, not only movements after the start. Last-day mode excludes open shifts on that end date. Master records lacking creation dates are treated as existing opening records; historical master-data snapshots are not available in this prototype.
+
 ## Current gaps to preserve transparently
 Browser filtering is not security. Existing records lack stable tenant IDs and explicit rate-segment timestamps. Some status handling and historical snapshot fields are implicit. Reports must preserve original sequence, and migration must not invent missing chronology. Numeric types are not runtime-schema validated throughout the app. These are migration tasks, not claims of implemented backend guarantees.

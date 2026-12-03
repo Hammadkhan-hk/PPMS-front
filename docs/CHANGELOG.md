@@ -1,5 +1,11 @@
 # PPMS change history
 
+## 2026-12-04 — Whole-dashboard date scope
+- Both admin and manager sales cards, charts, meter/expense tables and period summaries follow the top filter.
+- Cash/bank and receivables show positions through the selected end date.
+- Station shift status and recent transactions use the selected period; live attention replaced with period expenses.
+- Manager shift controls remain available independent of report dates.
+
 ## 2026-12-04 — Consistent dashboard ranges
 - Resolve preset dates directly from selected period; stale custom dates cannot override Last 7 days.
 - Share business-date filtering across dashboard totals and meter/expense reports.

@@ -23,7 +23,7 @@ export default function ManagerCharts({meters,products,mix,date}:Props){
     <YAxis tickFormatter={v=>Intl.NumberFormat('en',{notation:'compact'}).format(v)} tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/>
     <Tooltip cursor={{fill:'var(--hover)'}} contentStyle={tooltip} formatter={(v:number)=>[metric==='Revenue'?money(v):number(v)+' L',metric]}/>
     <Bar dataKey="value" radius={[4,4,0,0]} maxBarSize={64}>{data.map((r,i)=><Cell key={r.code} fill={colors[i%colors.length]}/>)}</Bar></BarChart></ResponsiveContainer></div>
-    <div className="legend">{data.map((r,i)=><span key={r.code}><i style={{background:colors[i%colors.length]}}/>{r.name}</span>)}</div></>:<p className="empty">No meter readings for this operating day.</p>}</section>
+    <div className="legend">{data.map((r,i)=><span key={r.code}><i style={{background:colors[i%colors.length]}}/>{r.name}</span>)}</div></>:<p className="empty">No meter readings for this date range.</p>}</section>
     <section className="panel revenue-panel"><div className="panel-head"><div><h2>Revenue breakdown</h2><p>Revenue by source · {date}</p></div></div>
     <div className="donut"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={mix.filter(r=>r.value>0)} dataKey="value" innerRadius={66} outerRadius={87} paddingAngle={2} stroke="none" startAngle={90} endAngle={-270}>{mix.filter(r=>r.value>0).map(r=><Cell key={r.name} fill={r.color}/>)}</Pie><Tooltip formatter={(v:number)=>money(v)} contentStyle={tooltip}/></PieChart></ResponsiveContainer>
     <div className="donut-center"><span>Total revenue</span><strong>Rs {Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(total)}</strong></div></div>
