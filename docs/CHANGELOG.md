@@ -1,5 +1,10 @@
 # PPMS change history
 
+## 2026-12-04 — Separate report cards
+- Redesigned meter summary and expense details as independent cards with matching date labels, icons and scroll areas.
+- Expense total moved to card header; meter calculation notes are expandable.
+- Date logic, calculations and stored data unchanged.
+
 ## 2026-12-04 — Whole-dashboard date scope
 - Both admin and manager sales cards, charts, meter/expense tables and period summaries follow the top filter.
 - Cash/bank and receivables show positions through the selected end date.
