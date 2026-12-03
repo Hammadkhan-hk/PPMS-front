@@ -60,3 +60,6 @@ Preserve existing browser data on upgrades. One-time sample fixtures are tagged 
 
 ## Future work (not implemented)
 Supabase Auth, PostgreSQL relational schema, tenant/site RLS, server-side shift/posting validations, immutable audit records, migrations, backup/restore and transactional financial posting. The current browser state is not a production database. See DATA_MODEL.md for the proposed model and migration boundaries.
+
+## Shared typography (2026-12-04)
+All screens, admin and manager, auth and right drawers use src/typography.css: body/table/input 16px; labels/buttons/navigation 14px; metadata 13px; section titles 20px; drawer titles 24px; page titles 32px (28px mobile). Values use rem and respect the browser base font. Both themes share sizes. Local screen sizing overrides are prohibited. See UI_UX_AUDIT.md for findings and verification limits. Data model unchanged.

@@ -38,3 +38,9 @@
 
 ## Prior baseline — published version 22
 Linked sample records, expense entry from cash/credit screen, browser-local operational management, receiving calculations, manager role and PPMS branding. Historical source versions remain the authoritative record of earlier changes.
+
+## 2026-12-04 — Global typography system
+- Applied UI UX Pro Max readable-size/hierarchy guidance after a source audit.
+- Removed legacy independent font-size rules and unified page, table, form, navigation and chart sizes through semantic rem tokens.
+- Added wrapping/minimum control heights to accommodate readable text without mobile shrinking.
+- Added typography audit and maintenance rules; data model/calculations unchanged.

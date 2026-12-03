@@ -19,8 +19,8 @@ export default function ManagerCharts({meters,products,mix,date}:Props){
     <div className="mini-tabs">{['Revenue','Volume'].map(x=><button key={x} aria-pressed={metric===x} className={metric===x?'selected':''} onClick={()=>setMetric(x)}>{x}</button>)}</div></div>
     {data.length ? <><div className="chart-caption">{metric==='Revenue'?'REVENUE (PKR)':'VOLUME (LITRES)'}</div><div className="bar-chart"><ResponsiveContainer width="100%" height="100%">
     <BarChart data={data} margin={{top:12,right:18,left:0,bottom:8}}><CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 4"/>
-    <XAxis dataKey="code" tick={{fill:'var(--muted)',fontSize:12}} tickLine={false} axisLine={false}/>
-    <YAxis tickFormatter={v=>Intl.NumberFormat('en',{notation:'compact'}).format(v)} tick={{fill:'var(--muted)',fontSize:11}} axisLine={false} tickLine={false}/>
+    <XAxis dataKey="code" tick={{fill:'var(--muted)',fontSize:'var(--text-meta)'}} tickLine={false} axisLine={false}/>
+    <YAxis tickFormatter={v=>Intl.NumberFormat('en',{notation:'compact'}).format(v)} tick={{fill:'var(--muted)',fontSize:'var(--text-meta)'}} axisLine={false} tickLine={false}/>
     <Tooltip cursor={{fill:'var(--hover)'}} contentStyle={tooltip} formatter={(v:number)=>[metric==='Revenue'?money(v):number(v)+' L',metric]}/>
     <Bar dataKey="value" radius={[4,4,0,0]} maxBarSize={64}>{data.map((r,i)=><Cell key={r.code} fill={colors[i%colors.length]}/>)}</Bar></BarChart></ResponsiveContainer></div>
     <div className="legend">{data.map((r,i)=><span key={r.code}><i style={{background:colors[i%colors.length]}}/>{r.name}</span>)}</div></>:<p className="empty">No meter readings for this date range.</p>}</section>
