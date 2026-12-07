@@ -66,3 +66,5 @@ All screens, admin and manager, auth and right drawers use src/typography.css: b
 
 ## Annotated UX refinements (2026-12-04)
 Nozzle readings include subtotals of testing, net litres and revenue for displayed active nozzles in the open shift; void entries excluded. Opening/current cumulative meter counters are not summed. Cash/credit expense details show description, payment method/account, date, reference and optional notes. Add expense appears beside that section; cash settlement follows it above save controls. Logout uses a centered native modal dialog with explicit Cancel/Log out actions. Stored data and financial formulas unchanged.
+
+Empty dashboard reports: if the selected period has no meter readings, show a centered “No data found” state instead of active-nozzle placeholder rows. Expense reports use the same centered state when empty. Empty states sit outside horizontal table scrollers and retain the selected dates. Mixed ranges with recorded readings still show relevant nozzle details.

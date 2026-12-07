@@ -51,3 +51,7 @@ Linked sample records, expense entry from cash/credit screen, browser-local oper
 - Moved Add expense next to shift expenses; improved disclosure with method/account/date/reference/notes and aligned amounts.
 - Moved cash settlement after expense details immediately above save controls.
 - Logout now uses a centered native modal dialog with Cancel, Log out, Escape dismissal and focus restoration.
+
+## 2026-12-08 — Empty custom-range reports
+- Meter and expense cards show centered No data found states for empty ranges.
+- Avoid active-nozzle placeholder rows when no reading exists within the selection; center empty content in the visible card on narrow screens.
