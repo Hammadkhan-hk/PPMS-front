@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import {Plus,Receipt,ChevronDown} from 'lucide-react';
 import { Row, sites } from './model';
 import { allocation, shiftOrder } from './operations';
 
@@ -41,17 +42,18 @@ function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onEx
     }
     save(next,'Saved sales breakdown · '+shift.id); setDraft({}); notify('Shift sales breakdown saved');
   }
-  return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Sales summary in litres</h2><button type="button" className="button" disabled={shift.status!=='Open'} onClick={()=>onExpense(shift)}>Other Exp</button></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
+  return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Sales summary in litres</h2></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
     <tbody><tr><th>Total Sales</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? fmt(c.total) : '—'}</td>)}</tr>
     {fields.map(([key,label])=><tr key={key}><th>{label}</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? <input aria-label={c.p.name+' '+label+' in litres'} type="number" min="0" step="any" value={c.values[key]} onChange={e=>setDraft({...draft,[c.p.id]:{...draft[c.p.id],[key]:e.target.value}})}/> : '—'}</td>)}</tr>)}
     <tr><th>Cash Sales</th>{columns.map((c: Row)=><td key={c.p.id}><strong>{c.has ? fmt(c.cash) : '—'}</strong></td>)}</tr></tbody></table></div>
-    <div className="expense-summary">
-      <h2>Cash after expenses (PKR)</h2>
-      <dl><div><dt>Cash sales amount</dt><dd>{invalid.length?'—':'Rs '+fmt(cashAmount)}</dd></div>
-      <div><dt>Other expenses</dt><dd>Rs {fmt(expenseAmount)}</dd></div>
-      <div><dt>Net after expenses</dt><dd><strong>{invalid.length?'—':'Rs '+fmt(cashAmount-expenseAmount)}</strong></dd></div></dl>
-      <p>Cash litres use each product’s weighted average recorded selling rate. Expenses include cash and bank expenses for this shift.</p>
-      {!!expenses.length&&<details><summary>View expenses ({expenses.length})</summary>{expenses.map((r:Row)=><div className="expense-line" key={r.id}><span>{r.party} · {r.reference}</span><strong>Rs {fmt(Number(r.amount))}</strong></div>)}</details>}
-    </div>
+    <section className="shift-expenses" aria-label="Shift expenses">
+     <div className="shift-expenses-heading"><div><h2>Shift expenses</h2><p>Expenses deducted from this shift’s cash sales.</p></div><button type="button" className="button" disabled={shift.status!=='Open'} onClick={()=>onExpense(shift)}><Plus size={16}/>Add expense</button></div>
+     {expenses.length?<details className="expense-disclosure"><summary><span className="expense-disclosure-label"><Receipt size={18}/>Expense details <span className="count">{expenses.length}</span></span><span className="expense-disclosure-total">Rs {fmt(expenseAmount)}<ChevronDown size={18}/></span></summary><div className="expense-detail-list">{expenses.map((r:Row)=><article className="expense-detail-row" key={r.id}><div><strong>{r.party||r.description||'Other expense'}</strong><p>{r.method||'Payment'} · {db.accounts.find((a:Row)=>a.id===r.account)?.name||'No account'} · {r.date||shift.date}</p>{r.reference&&<p>Ref: {r.reference}</p>}{r.notes&&<p>{r.notes}</p>}</div><strong className="expense-detail-amount">Rs {fmt(Number(r.amount))}</strong></article>)}</div></details>:<p className="expense-empty">No expenses recorded for this shift.</p>}
+    </section>
+    <section className="expense-summary cash-settlement" aria-label="Cash after expenses">
+      <h2>Cash after expenses</h2>
+      <dl><div><dt>Cash sales amount</dt><dd>{invalid.length?'—':'Rs '+fmt(cashAmount)}</dd></div><div><dt>Less: expenses</dt><dd>Rs {fmt(expenseAmount)}</dd></div><div className="settlement-net"><dt>Net cash after expenses</dt><dd><strong>{invalid.length?'—':'Rs '+fmt(cashAmount-expenseAmount)}</strong></dd></div></dl>
+      <p>PKR · Recorded weighted selling rates. Includes cash and bank expenses.</p>
+    </section>
     <div className="panel-head ops-controls"><p role="status">{invalid.length ? 'Deductions exceed total sales or contain an invalid quantity for '+invalid.map((c: Row)=>c.p.name).join(', ')+'.' : 'Own Use / Testing starts with testing litres from meter readings.'}</p><button className="button primary" disabled={!meters.length || !!invalid.length}>Save breakdown</button></div></form>;
 }

@@ -54,3 +54,6 @@ input[type=checkbox],input[type=radio]{min-height:initial}
  .topbar{height:auto;min-height:72px;gap:.5rem;flex-wrap:wrap}
  .drawer-footer .button{flex:1}
 }
+.shift-expenses-heading p,.expense-detail-row p,.expense-empty{font-size:var(--text-meta)}
+.expense-disclosure summary{font-size:var(--text-label)}
+.logout-dialog h2{font-size:var(--text-drawer)}

@@ -44,3 +44,10 @@ Linked sample records, expense entry from cash/credit screen, browser-local oper
 - Removed legacy independent font-size rules and unified page, table, form, navigation and chart sizes through semantic rem tokens.
 - Added wrapping/minimum control heights to accommodate readable text without mobile shrinking.
 - Added typography audit and maintenance rules; data model/calculations unchanged.
+
+## 2026-12-04 — Annotated layout fixes
+- Centered revenue donut text within the chart hole and shortened sidebar workspace labels.
+- Added testing/net litres/revenue subtotals beneath active nozzle readings; meter counter totals intentionally omitted.
+- Moved Add expense next to shift expenses; improved disclosure with method/account/date/reference/notes and aligned amounts.
+- Moved cash settlement after expense details immediately above save controls.
+- Logout now uses a centered native modal dialog with Cancel, Log out, Escape dismissal and focus restoration.

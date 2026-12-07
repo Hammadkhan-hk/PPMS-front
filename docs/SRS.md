@@ -63,3 +63,6 @@ Supabase Auth, PostgreSQL relational schema, tenant/site RLS, server-side shift/
 
 ## Shared typography (2026-12-04)
 All screens, admin and manager, auth and right drawers use src/typography.css: body/table/input 16px; labels/buttons/navigation 14px; metadata 13px; section titles 20px; drawer titles 24px; page titles 32px (28px mobile). Values use rem and respect the browser base font. Both themes share sizes. Local screen sizing overrides are prohibited. See UI_UX_AUDIT.md for findings and verification limits. Data model unchanged.
+
+## Annotated UX refinements (2026-12-04)
+Nozzle readings include subtotals of testing, net litres and revenue for displayed active nozzles in the open shift; void entries excluded. Opening/current cumulative meter counters are not summed. Cash/credit expense details show description, payment method/account, date, reference and optional notes. Add expense appears beside that section; cash settlement follows it above save controls. Logout uses a centered native modal dialog with explicit Cancel/Log out actions. Stored data and financial formulas unchanged.
