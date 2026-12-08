@@ -1,5 +1,10 @@
 # PPMS change history
 
+## 2026-12-09 — Supabase session scaffolding
+- Added Supabase SSR/browser client helpers and middleware to refresh cookie-backed sessions.
+- Configured local Supabase URL and publishable key; `.env*.local` files are ignored by Git.
+- Demo login, browser-local records and client-only authorization remain unchanged. No database or business model migration.
+
 ## 2026-12-08 — Next.js App Router and MVVM structure
 - Replaced the Vite entry point with Next.js App Router and client-loaded browser workspace.
 - Separated browser-backed workspace/session/theme lifecycle into a ViewModel; retained existing domain model and screen Views.

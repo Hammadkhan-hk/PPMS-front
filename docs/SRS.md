@@ -17,6 +17,7 @@ Petrol Pump Management System supports station operations, metered fuel sales, p
 | --- | --- | --- |
 | PLAT-01 | Application architecture | Next.js App Router hosts the application. Existing browser-local records and session restrictions remain client-side; no server authorization or storage migration is implied. Domain models/calculations, workspace ViewModel state and presentation Views have separate module boundaries. |
 | AUTH-01 | Authentication | Demo login, recovery/reset UI, profile editing, logout in navigation including mobile. No production email delivery service. |
+| AUTH-02 | Supabase session scaffolding | Supabase browser/server clients and request middleware are configured for cookie-backed session refresh. Existing demo login remains active; no Supabase sign-in, data query, server authorization or database migration is implemented. |
 | SITE-01 | Sites/managers | Admin manages site settings and operation manager accounts/assignments/status. Current seeded site hascol10 and manager Nazar Khan. |
 | CAT-01 | Products | Fuel and packaged lubricants maintained separately; price history retained. Fuel price changes split readings into rate periods, preserving historical rates. |
 | TANK-01 | Tanks | Tank create, view, edit and status controls using right-side drawers; nozzle links to a tank/product/site. |
@@ -66,6 +67,7 @@ Preserve existing browser data on upgrades. One-time sample fixtures are tagged 
 4. Existing calculation and fixture tests pass on Windows and POSIX systems.
 5. Authentication and manager site limits remain browser-only and are not represented as production authorization.
 6. No business entity, relationship, calculation, or persistence contract changes as part of this migration.
+7. Supabase middleware refreshes cookie-backed sessions when configured; it does not restrict routes or replace browser-local login and storage.
 
 ## Future work (not implemented)
 Supabase Auth, PostgreSQL relational schema, tenant/site RLS, server-side shift/posting validations, immutable audit records, migrations, backup/restore and transactional financial posting. The current browser state is not a production database. See DATA_MODEL.md for the proposed model and migration boundaries.

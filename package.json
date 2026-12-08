@@ -1,1 +1,28 @@
-{"name":"fuelwise-portal","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"next dev --hostname 0.0.0.0","build":"next build","start":"next start --hostname 0.0.0.0","test":"node tests/demo-week.mjs && node tests/report-range.mjs && node tests/dashboard-report.mjs"},"dependencies":{"lucide-react":"^0.468.0","next":"^15.5.9","react":"^19.0.0","react-dom":"^19.0.0","recharts":"^2.15.0"},"devDependencies":{"@types/node":"20.17.6","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","esbuild":"^0.25.0","typescript":"^5.7.0"}}
+{
+    "name": "ppms-app",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "next dev --hostname 0.0.0.0",
+        "build": "next build",
+        "start": "next start --hostname 0.0.0.0",
+        "test": "node tests/demo-week.mjs && node tests/report-range.mjs && node tests/dashboard-report.mjs"
+    },
+    "dependencies": {
+        "@supabase/ssr": "0.12.7",
+        "@supabase/supabase-js": "2.120.0",
+        "lucide-react": "^0.468.0",
+        "next": "^15.5.9",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "recharts": "^2.15.0"
+    },
+    "devDependencies": {
+        "@types/node": "20.17.6",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "esbuild": "^0.25.0",
+        "typescript": "^5.7.0"
+    }
+}
