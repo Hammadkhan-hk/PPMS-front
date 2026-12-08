@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-await build({entryPoints:['src/demoWeek.ts','src/dashboardReport.ts'],outdir:'/tmp/ppms-week-tests',bundle:true,platform:'node',format:'esm',outExtension:{'.js':'.mjs'}});
-const {addDemoWeek}=await import('/tmp/ppms-week-tests/demoWeek.mjs');
-const {reportData}=await import('/tmp/ppms-week-tests/dashboardReport.mjs');
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const outputDir=await mkdtemp(join(tmpdir(),'ppms-week-tests-'));
+await build({entryPoints:['src/demoWeek.ts','src/dashboardReport.ts'],outdir:outputDir,bundle:true,platform:'node',format:'esm',outExtension:{'.js':'.mjs'}});
+const {addDemoWeek}=await import(pathToFileURL(join(outputDir,'demoWeek.mjs')));
+const {reportData}=await import(pathToFileURL(join(outputDir,'dashboardReport.mjs')));
 const db={settings:[{site:'hascol10'}],shifts:[],products:[],meters:[],nozzles:[],tanks:[],accounts:[],transactions:[],audit:[]};
 addDemoWeek(db,'2026-12-03');assert.equal(db.meters.length,16);assert.equal(db.shifts.length,8);
 const snapshot=JSON.stringify(db);addDemoWeek(db,'2026-12-04');assert.equal(JSON.stringify(db),snapshot);

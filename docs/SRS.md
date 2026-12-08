@@ -1,10 +1,10 @@
 # PPMS — Software Requirements Specification
 
-Revision: 2026-12-03. Baseline: v23 plus unified dashboard filters and refined meter table.
+Revision: 2026-12-08. Baseline: v23 plus unified dashboard filters, refined meter table and Next.js/MVVM framework migration.
 Owner: PPMS product owner. This file records implemented behavior; proposed backend work is explicitly marked. Update it alongside feature changes. See DATA_MODEL.md and CHANGELOG.md.
 
 ## Purpose and scope
-Petrol Pump Management System supports station operations, metered fuel sales, packaged lubricant sales, non-fuel revenue, stock receipts, customer credit and cash/bank records. React 19/TypeScript/Vite, Recharts, lucide icons and theme CSS implement the current browser-local prototype. Currency PKR; fuel in litres, dips in mm, lubricants in packs. PPMS branding, responsive navigation and light/dark themes are retained.
+Petrol Pump Management System supports station operations, metered fuel sales, packaged lubricant sales, non-fuel revenue, stock receipts, customer credit and cash/bank records. Next.js App Router, React 19/TypeScript, Recharts, lucide icons and theme CSS implement the current browser-local prototype using Model, ViewModel and View layers. Currency PKR; fuel in litres, dips in mm, lubricants in packs. PPMS branding, responsive navigation and light/dark themes are retained.
 
 ## Roles and access
 - Portal Admin: all sites; site settings, managers, products/pricing, tanks, nozzles, receipts and operational/financial screens.
@@ -15,6 +15,7 @@ Petrol Pump Management System supports station operations, metered fuel sales, p
 ## Functional requirements
 | ID | Area | Current behavior |
 | --- | --- | --- |
+| PLAT-01 | Application architecture | Next.js App Router hosts the application. Existing browser-local records and session restrictions remain client-side; no server authorization or storage migration is implied. Domain models/calculations, workspace ViewModel state and presentation Views have separate module boundaries. |
 | AUTH-01 | Authentication | Demo login, recovery/reset UI, profile editing, logout in navigation including mobile. No production email delivery service. |
 | SITE-01 | Sites/managers | Admin manages site settings and operation manager accounts/assignments/status. Current seeded site hascol10 and manager Nazar Khan. |
 | CAT-01 | Products | Fuel and packaged lubricants maintained separately; price history retained. Fuel price changes split readings into rate periods, preserving historical rates. |
@@ -57,6 +58,14 @@ Preserve existing browser data on upgrades. One-time sample fixtures are tagged 
 4. Empty/invalid range, inactive historical nozzle and active nozzle without readings handled explicitly.
 5. Expense table uses identical dates and site; changing the top dashboard filter updates both tables alongside all period-based dashboard analytics.
 6. Source docs and data-model mapping change in the same commit as functionality.
+
+## Acceptance checks for Next.js MVVM migration
+1. `npm run dev`, `npm run build` and `npm start` use Next.js App Router; production build completes with type checking.
+2. The browser-only workspace initializes after client loading; no server-render path reads browser storage.
+3. Existing `ppms-hascol10-v1` localStorage records, `fuelwise-theme` preference and `ppms-session` state remain readable without reset or conversion.
+4. Existing calculation and fixture tests pass on Windows and POSIX systems.
+5. Authentication and manager site limits remain browser-only and are not represented as production authorization.
+6. No business entity, relationship, calculation, or persistence contract changes as part of this migration.
 
 ## Future work (not implemented)
 Supabase Auth, PostgreSQL relational schema, tenant/site RLS, server-side shift/posting validations, immutable audit records, migrations, backup/restore and transactional financial posting. The current browser state is not a production database. See DATA_MODEL.md for the proposed model and migration boundaries.

@@ -1,6 +1,6 @@
 # PPMS data model
 
-Revision: 2026-12-03. Current implementation uses Row (Record<string, any>) and localStorage key ppms-hascol10-v1. Session selection uses sessionStorage. This document maps existing structures to a proposed relational design; no Supabase connection or SQL migration is installed.
+Revision: 2026-12-08. Current implementation uses Row (Record<string, any>) and localStorage key ppms-hascol10-v1. Session selection uses sessionStorage. Next.js App Router provides routing; src/model.ts and adjacent domain modules hold browser data and calculations, src/viewmodels/usePPMSViewModel.ts owns workspace/session/theme state and persistence, and src/views plus app/ hold presentation and routing. No entity or relationship changed in the framework migration. This document maps existing structures to a proposed relational design; no Supabase connection or SQL migration is installed.
 
 ## Entity mapping
 All proposed business tables receive UUID id, organization_id, created_at, updated_at, created_by. Site-scoped tables also receive site_id. Current site references are names, not stable foreign keys; migrate through an explicit name → site UUID mapping.

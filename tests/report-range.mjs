@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-await build({entryPoints:['src/reportRange.ts'],bundle:true,platform:'node',format:'esm',outfile:'/tmp/ppms-report-range.mjs'});
-const {presetRange,inReportRange}=await import('/tmp/ppms-report-range.mjs');
+import {mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const outputDir=await mkdtemp(join(tmpdir(),'ppms-report-range-'));
+const outputFile=join(outputDir,'report-range.mjs');
+await build({entryPoints:['src/reportRange.ts'],bundle:true,platform:'node',format:'esm',outfile:outputFile});
+const {presetRange,inReportRange}=await import(pathToFileURL(outputFile));
 assert.deepEqual(presetRange('Last 7 days','2026-12-04','2026-01-01','2026-01-02'),{from:'2026-11-28',to:'2026-12-04'});
 assert.deepEqual(presetRange('This month','2026-12-04','',''),{from:'2026-12-01',to:'2026-12-04'});
 assert.deepEqual(presetRange('Custom range','2026-12-04','2026-11-01','2026-11-05'),{from:'2026-11-01',to:'2026-11-05'});

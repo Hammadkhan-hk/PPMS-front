@@ -1,5 +1,12 @@
 # PPMS change history
 
+## 2026-12-08 — Next.js App Router and MVVM structure
+- Replaced the Vite entry point with Next.js App Router and client-loaded browser workspace.
+- Separated browser-backed workspace/session/theme lifecycle into a ViewModel; retained existing domain model and screen Views.
+- Preserved the current localStorage key, stored record shape, session behavior, calculations and client-only authorization limitations.
+- Renamed the report View to avoid a Windows case-insensitive collision with its calculation module; made test build outputs portable across operating systems.
+- Updated SRS/data-model architecture notes. No business entities or relationships changed.
+
 ## 2026-12-04 — Separate report cards
 - Redesigned meter summary and expense details as independent cards with matching date labels, icons and scroll areas.
 - Expense total moved to card header; meter calculation notes are expandable.
