@@ -1,0 +1,24 @@
+---
+description: TypeScript strictness, API types, and env access
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# TypeScript
+
+- `strict` stays on. No `any`. No `@ts-ignore` without a one-line reason.
+- API and domain types live in `src/types/`. Props used by one component stay next to it.
+- Export props types for `components/ui`.
+- Parse form data, route params, and webhook JSON with Zod in `lib/validators` before use.
+- Read env only in `src/config/env.ts`. Throw if a required variable is missing.
+
+```ts
+// Good
+const parsed = CourseInput.parse(input);
+
+// Bad
+const parsed = input as CourseInput;
+function load(data: any) {
+  return data.id;
+}
+```

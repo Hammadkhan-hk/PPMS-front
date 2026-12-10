@@ -12,7 +12,7 @@ export function siteStock(db:Row, site:string, product:string) {
 export function managerView(full:Row, user:Row) {
   const view:Row={profile:user, users:[], priceHistory:[], audit:full.audit.filter((a:Row)=>a.site===user.site)};
   for(const key of stationTables) view[key]=(full[key]||[]).filter((r:Row)=>r.site===user.site);
-  view.products=full.products.map((p:Row)=>p.category==='Lubricant'?{...p,stock:Math.min(p.stock,siteStock(full,user.site,p.id))}:p);
+  view.products=full.products.filter((p:Row)=>p.organizationId===user.organizationId).map((p:Row)=>p.category==='Lubricant'?{...p,stock:Math.min(p.stock,siteStock(full,user.site,p.id))}:p);
   view.allocations=Object.fromEntries(view.shifts.filter((s:Row)=>full.allocations?.[s.id]).map((s:Row)=>[s.id,full.allocations[s.id]]));
   return view;
 }
@@ -21,7 +21,7 @@ export function mergeManager(full:Row, next:Row, user:Row) {
   for(const key of stationTables) result[key]=[...next[key].filter((r:Row)=>r.site===user.site),...(full[key]||[]).filter((r:Row)=>r.site!==user.site)];
   result.allocations={...full.allocations,...next.allocations};
   const newSales=next.sales.filter((r:Row)=>!full.sales.some((old:Row)=>old.id===r.id));
-  result.products=full.products.map((p:Row)=>p.category==='Lubricant'?{...p,stock:p.stock-newSales.filter((s:Row)=>s.product===p.id).reduce((n:number,s:Row)=>n+s.qty,0),stockBySite:{...p.stockBySite,[user.site]:next.products.find((x:Row)=>x.id===p.id).stock}}:p);
+  result.products=full.products.map((p:Row)=>{if(p.organizationId!==user.organizationId||p.category!=='Lubricant')return p;const scopedProduct=next.products.find((x:Row)=>x.id===p.id);return scopedProduct?{...p,stock:p.stock-newSales.filter((s:Row)=>s.product===p.id).reduce((n:number,s:Row)=>n+s.qty,0),stockBySite:{...p.stockBySite,[user.site]:scopedProduct.stock}}:p});
   return result;
 }
 export async function passwordHash(password:string, salt:string) {

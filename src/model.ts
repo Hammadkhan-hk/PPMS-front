@@ -1,21 +1,23 @@
 import {addSampleData} from './sampleData';
 import {addDemoWeek} from './demoWeek';
+import {defaultOrganizationId, migrateOrganizations} from './roles';
 export type Row = Record<string, any>;
 export const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'});
 export const sites=['hascol10'];
 export const storageKey='ppms-hascol10-v1';
 export function seed():Row {
  return {
-  profile:{name:'Hammad Zaib',email:'admin@ppms.demo',phone:'+92 300 1234567'},
-  users:[{id:'U-NAZAR',name:'Nazar Khan',email:'nazar@ppms.demo',phone:'',role:'Operation Manager',site:sites[0],status:'Active'}],
-  settings:[{id:'SITE-HASCOL10',name:sites[0],site:sites[0],address:'',start:'07:00',manager:'Nazar Khan',status:'Active'}],
+    organizations:[{id:defaultOrganizationId,name:'Hascol 10',status:'Active'}],
+    profile:{id:'U-ADMIN',name:'Hammad Zaib',email:'admin@ppms.demo',phone:'+92 300 1234567',role:'Portal Admin',organizationId:defaultOrganizationId},
+    users:[{id:'U-SUPERADMIN',name:'PPMS SuperAdmin',email:'superadmin@ppms.demo',phone:'',role:'SuperAdmin',organizationId:null,status:'Active'},{id:'U-NAZAR',name:'Nazar Khan',email:'nazar@ppms.demo',phone:'',role:'Operation Manager',organizationId:defaultOrganizationId,site:sites[0],status:'Active'}],
+    settings:[{id:'SITE-HASCOL10',name:sites[0],site:sites[0],organizationId:defaultOrganizationId,address:'',start:'07:00',manager:'Nazar Khan',status:'Active'}],
   products:[],tanks:[],nozzles:[],shifts:[],meters:[],transactions:[],sales:[],facilities:[],nfr:[],customers:[],accounts:[],audit:[],priceHistory:[],receipts:[],allocations:{}
  };
 }
 export function loadWorkspace(storage:Storage):Row {
  const saved=storage.getItem(storageKey);
  if(saved) {
-  const workspace=addDemoWeek(addSampleData(JSON.parse(saved),today),today);
+    const workspace=migrateOrganizations(addDemoWeek(addSampleData(JSON.parse(saved),today),today));
   storage.setItem(storageKey,JSON.stringify(workspace));
   storage.removeItem('fuelwise-v1');
   return workspace;
@@ -27,9 +29,10 @@ export function loadWorkspace(storage:Storage):Row {
  }
  addSampleData(workspace,today);
  addDemoWeek(workspace,today);
- storage.setItem(storageKey,JSON.stringify(workspace));
+ const migrated=migrateOrganizations(workspace);
+ storage.setItem(storageKey,JSON.stringify(migrated));
  storage.removeItem('fuelwise-v1');
- return workspace;
+ return migrated;
 }
 export const money=(n:number)=>'Rs '+Math.round(n||0).toLocaleString('en-PK');
 export const number=(n:number)=>Math.round(n||0).toLocaleString('en-PK');

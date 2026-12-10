@@ -7,7 +7,7 @@
         "dev": "next dev --hostname 0.0.0.0",
         "build": "next build",
         "start": "next start --hostname 0.0.0.0",
-        "test": "node tests/demo-week.mjs && node tests/report-range.mjs && node tests/dashboard-report.mjs"
+        "test": "node tests/demo-week.mjs && node tests/report-range.mjs && node tests/dashboard-report.mjs && node tests/roles.mjs"
     },
     "dependencies": {
         "@supabase/ssr": "0.12.7",

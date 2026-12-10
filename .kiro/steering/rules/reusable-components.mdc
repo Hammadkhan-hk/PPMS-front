@@ -1,0 +1,16 @@
+---
+description: Reusable UI and feature components
+globs: "**/*.tsx"
+alwaysApply: false
+---
+
+# Reusable components
+
+Look in `components/ui` before creating a control. Add a variant instead of copying a component.
+
+- `components/ui`: visual only. No fetch, no Redux, no business rules.
+- `components/features`: compose `ui`. May be client components.
+- Named exports. Default export only for `page`, `layout`, `loading`, `error`, `not-found`, and `route`.
+- Wrappers take `className` and `children`.
+- One job per component. The second copy of the same logic becomes a hook.
+- List `key` is a stable id. Do not key by a display label. Do not use the index when rows can be inserted or removed.

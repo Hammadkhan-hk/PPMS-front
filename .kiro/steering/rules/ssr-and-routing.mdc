@@ -1,0 +1,15 @@
+---
+description: Server rendering, loading, errors, and route handlers
+globs: "**/app/**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Server rendering and routing
+
+- Fetch page data in an async Server Component or `lib/api`. Do not load the first screen in `useEffect`.
+- Add `loading.tsx` on segments that wait on data. Wrap a slow child in `<Suspense>` instead of blocking the whole page.
+- `error.tsx` is a client component and must offer reset.
+- Params and search params may be Promises. Check the installed Next.js docs before typing them.
+- Server Actions for form writes. Call `revalidatePath` or `revalidateTag` after a write.
+- `app/api/**/route.ts` is for webhooks and non-React clients only.
+- Do not import server-only modules (`next/headers`, server `lib/api`, `makeStore`) into a `"use client"` file.

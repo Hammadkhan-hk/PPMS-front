@@ -1,0 +1,16 @@
+---
+description: Redux Toolkit client state and RTK Query
+globs: "**/store/**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Redux Toolkit
+
+Use Redux Toolkit for shared client state. Do not add Zustand or a second global store.
+
+- Create the store with `makeStore()` inside `StoreProvider` (`useRef`). Never import a store singleton into a Server Component.
+- Components use `useAppDispatch` and `useAppSelector` only.
+- Slices hold shared UI state. They do not hold the first page payload.
+- RTK Query in `store/api` is for data fetched after interaction.
+- The first render comes from a Server Component via `lib/api`, not `useEffect` + `dispatch`.
+- Draft input stays in `useState`. Dispatch on submit or after a ~300ms debounce.

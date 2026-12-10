@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import {Plus,Receipt,ChevronDown} from 'lucide-react';
-import { Row, sites } from './model';
+import { Row } from './model';
 import { allocation, shiftOrder } from './operations';
 
-export type OpsProps = {db: Row; site: string; save: (next: Row, action: string) => void; notify: (text: string) => void};
+export type OpsProps = {db: Row; site: string; sites: string[]; save: (next: Row, action: string) => void; notify: (text: string) => void};
 const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const fields = [['credit','Credit Sales'], ['card','QR / Card Payments'], ['own','Own Use / Testing']];
 export default function ShiftSales(props: OpsProps & {manager?:boolean;onExpense:(shift:Row)=>void}) {
-  const [local,setLocal] = useState(sites[0]);
+  const [local,setLocal] = useState(props.sites[0]||'');
   const site = props.site === 'All Sites' ? local : props.site;
   const shifts = props.db.shifts.filter((r: Row) => r.site === site && (!props.manager || r.status === 'Open')).sort(shiftOrder);
   const [selected,setSelected] = useState('');
   const shift = shifts.find((s: Row) => s.id === selected) || shifts[0];
   return <><div className="page-heading"><div><h1>Cash and Credit Sales</h1><p>Reconcile metered fuel by product and shift.</p></div></div>
-    <section className="panel"><div className="filterbar"><div className="filter-right sales-filters">{props.site === 'All Sites' && <label>Site<select value={local} onChange={e=>setLocal(e.target.value)}>{sites.map(s=><option key={s}>{s}</option>)}</select></label>}
+    <section className="panel"><div className="filterbar"><div className="filter-right sales-filters">{props.site === 'All Sites' && <label>Site<select value={local} onChange={e=>setLocal(e.target.value)}>{props.sites.map(s=><option key={s}>{s}</option>)}</select></label>}
     <label>Operating shift · {site}<select value={shift?.id || ''} onChange={e=>setSelected(e.target.value)}>{shifts.map((s: Row)=><option key={s.id} value={s.id}>{s.date} · {s.id} · {s.status}</option>)}</select></label></div></div>
     {shift ? <Breakdown key={shift.id} {...props} shift={shift}/> : <div className="empty">No shifts recorded for this site.</div>}</section></>;
 }

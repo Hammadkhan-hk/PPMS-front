@@ -1,6 +1,6 @@
 import React, {useState,useRef,useEffect} from 'react';
 import {Eye,Plus,X} from 'lucide-react';
-import {Row,sites} from './model';
+import {Row} from './model';
 import type {OpsProps} from './ShiftSales';
 import {fuelKind,postReceipt,fuelReceiptAmounts} from './operations';
 
@@ -31,10 +31,10 @@ export default function Receiving(props: OpsProps & {kind:string}) {
     <section className="panel"><div className="panel-head"><div><h2>Receipt history</h2></div></div><div className="table-scroll"><table><thead><tr>{(packs?['Delivery reference','Receiving date','Site','Supplier','Product',packs?'Pack size':'Tank','Received','Status','']: [...Object.keys(fuelColumns({})),'Site','Tank','Status','']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{records.map(r=><tr key={r.id}>{!packs?<>{Object.entries(fuelColumns(r)).map(([label,value])=><td key={label}>{value}</td>)}<td>{r.site}</td><td>{r.tankName}</td><td>{r.status}</td></>:<><td><strong>{r.reference||r.id}</strong></td><td>{r.date}</td><td>{r.site}</td><td>{r.party}</td><td>{r.productName}</td><td>{packs?r.pack:r.tankName}</td><td>{r.qty} {packs?'packs':'L'}</td><td>{r.status}</td></>}<td><button className="icon-button" aria-label={'View receipt '+(r.reference||r.id)} onClick={()=>setEditor(r)}><Eye size={16}/></button></td></tr>)}</tbody></table></div>{!records.length&&<div className="empty">No receipts recorded for this selection.</div>}</section>
     {editor&&<ReceiptDrawer {...props} record={editor} close={()=>setEditor(null)}/>}</>;
 }
-function ReceiptDrawer({db,site,kind,record,close,save,notify}:OpsProps & {kind:string;record:Row;close:()=>void}) {
+function ReceiptDrawer({db,site,sites,kind,record,close,save,notify}:OpsProps & {kind:string;record:Row;close:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null);
   const [id]=useState(()=>crypto.randomUUID());
-  const [station,setStation]=useState(site==='All Sites'?sites[0]:site);
+  const [station,setStation]=useState(site==='All Sites'?sites[0]||'':site);
   const [product,setProduct]=useState('');
   const [error,setError]=useState('');
   const [measurements,setMeasurements]=useState<Row>({});

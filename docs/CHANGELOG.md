@@ -5,6 +5,16 @@
 - Configured local Supabase URL and publishable key; `.env*.local` files are ignored by Git.
 - Demo login, browser-local records and client-only authorization remain unchanged. No database or business model migration.
 
+## 2026-12-09 — SuperAdmin and organization roles
+- Added a demo-only SuperAdmin, organization-scoped Portal Admin, and site-scoped Operation Manager hierarchy.
+- Preserved `ppms-hascol10-v1`, existing nested records, historical rates and the existing Portal Admin login through an additive organization migration.
+- Added organization switching, organization/site/account management, dynamic site selectors and role-aware save merging.
+- **Completed organization management UI:** SuperAdmin can create, edit, and deactivate organizations through dedicated management screens. Organization status (Active/Inactive) controls sign-in eligibility and operational access.
+- **Completed user creation with role-scoped permissions:** SuperAdmin creates Portal Admin accounts (organization-scoped). Portal Admin creates Operation Manager accounts (site-scoped). Role hierarchy enforced through client-side UI controls.
+- **Completed dynamic site handling:** Operational screens (Receiving, Shift Sales, Tanks, etc.) use organization-scoped site lists. Site selectors filter based on the active organization context, ensuring data isolation between organizations.
+- **Applied imported Next.js rules:** Integrated Next.js App Router best practices from `.kiro/steering/` files to maintain proper Server/Client Component boundaries, avoid hydration mismatches, and follow React 19 conventions.
+- Explicitly retained browser-local demo restrictions only; no Supabase Auth, relational tenant migration, RLS or server-side authorization was added.
+
 ## 2026-12-08 — Next.js App Router and MVVM structure
 - Replaced the Vite entry point with Next.js App Router and client-loaded browser workspace.
 - Separated browser-backed workspace/session/theme lifecycle into a ViewModel; retained existing domain model and screen Views.

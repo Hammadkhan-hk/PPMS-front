@@ -7,10 +7,22 @@ Owner: PPMS product owner. This file records implemented behavior; proposed back
 Petrol Pump Management System supports station operations, metered fuel sales, packaged lubricant sales, non-fuel revenue, stock receipts, customer credit and cash/bank records. Next.js App Router, React 19/TypeScript, Recharts, lucide icons and theme CSS implement the current browser-local prototype using Model, ViewModel and View layers. Currency PKR; fuel in litres, dips in mm, lubricants in packs. PPMS branding, responsive navigation and light/dark themes are retained.
 
 ## Roles and access
-- Portal Admin: all sites; site settings, managers, products/pricing, tanks, nozzles, receipts and operational/financial screens.
+- SuperAdmin: manages organizations and Portal Admin accounts globally. For operational pages, the SuperAdmin selects one active organization at a time. Ordinary account forms never offer SuperAdmin creation; the demo seeds one SuperAdmin account.
+- Portal Admin: organization-scoped access to sites, Operation Managers, products/pricing, tanks, nozzles, receipts and operational/financial screens. Cannot read or mutate another organization's demo records.
 - Operation Manager: assigned site only; Dashboard, Nozzle & Meter Readings, Cash and Credit Sales, Stock Reconciliation, Transactions, Shift History, Lubricant Sales, NFR Entry, Accounts and Customers. The shared product catalog is visible; manager management and receiving pages are absent.
 - Manager dashboard and nozzle screen remain accessible without an open shift. Other manager screens require an open site shift.
 - Current login/session and site restrictions run in the browser. They are not server-enforced authorization. Production auth and row-level security are future requirements.
+
+## SuperAdmin acceptance checks
+All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
+
+1. ✓ **Implemented:** The seeded SuperAdmin signs in, manages organizations and Portal Admin accounts globally, and selects one active organization for operational pages. The organization management UI includes create, edit, and deactivate organization functionality. Users can be created with role-scoped permissions (SuperAdmin creates Portal Admin, Portal Admin creates Operation Manager).
+2. ✓ **Implemented:** SuperAdmin and organization Portal Admin workflows create organization-scoped sites and Operation Manager accounts assigned to those sites. Dynamic site handling is complete: operational screens use organization-scoped site lists based on the active organization context.
+3. ✓ **Implemented:** Inactive users and organizations cannot sign in or operate; legacy records migrate without loss and retain historical rates. The additive migration preserves the existing `ppms-hascol10-v1` localStorage key and all historical data.
+4. ✓ **Implemented:** Organization saves merge only the selected organization's operational records and preserve unrelated organizations' records. Data isolation is enforced through client-side organization filtering.
+5. ✓ **Implemented:** Portal Admin and manager restrictions remain browser-local demo checks, not production authorization. All role-based restrictions are **demo-only client-side checks**; they do not constitute production authorization, security, or access control. Production authorization requires Supabase Auth, row-level security (RLS), and server-side validation, which are explicitly future work (see Future work section below).
+
+**Important:** The SuperAdmin role, organization management, and all role-scoped restrictions are implemented as **client-side demo features only**. These are not production-ready security controls. Server-side authorization, authentication via Supabase Auth, tenant isolation through RLS policies, and backend validation are future requirements and have not been implemented.
 
 ## Functional requirements
 | ID | Area | Current behavior |

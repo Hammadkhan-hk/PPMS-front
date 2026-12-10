@@ -1,0 +1,17 @@
+---
+description: App Router structure, server-first pages, and where files live
+alwaysApply: true
+---
+
+# App Router
+
+Follow the `nextjs-fullstack` skill. Do not invent a second folder layout.
+
+- App Router only. Never add `pages/`.
+- Server Components by default. `"use client"` only for state, effects, events, or browser APIs.
+- A client component is a leaf. The server page fetches and passes serializable props.
+- Route-private UI stays in that route's `_components/`. Shared UI goes in `components/ui` or `components/features`.
+- Do not fetch the same data in both `layout.tsx` and `page.tsx`.
+- Export `metadata` from server pages only.
+- Next.js 16 uses `src/proxy.ts` and a `proxy` export. Do not add `middleware.ts` on Next 16.
+- Read `node_modules/next/dist/docs/` before using a Next.js API when the installed version has breaking changes.

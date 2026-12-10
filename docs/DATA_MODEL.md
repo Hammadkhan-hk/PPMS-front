@@ -3,13 +3,42 @@
 Revision: 2026-12-09. Current implementation uses Row (Record<string, any>) and localStorage key ppms-hascol10-v1. Session selection uses sessionStorage. Next.js App Router provides routing; src/model.ts and adjacent domain modules hold browser data and calculations, src/viewmodels/usePPMSViewModel.ts owns workspace/session/theme state and persistence, and src/views plus app/ hold presentation and routing. Supabase browser/server client helpers and cookie-session refresh middleware are configured, but the app does not yet use Supabase for sign-in, data access, authorization or persistence. No business entity or relationship changed. This document maps existing structures to a proposed relational design; no SQL migration is installed.
 
 ## Entity mapping
+The implemented demo workspace adds an organizations collection, organization IDs on sites and organization-owned operational records, and normalized users with role, organization scope and optional manager site assignment. Existing `ppms-hascol10-v1` records migrate additively; missing ownership derives from the legacy site or the single seeded organization. This remains browser-local data, not authorization.
+
+**Note:** This is a **browser localStorage demo schema**, not a relational database. The current implementation stores data in `localStorage` with key `ppms-hascol10-v1`. All entity relationships and foreign key constraints described here represent the **proposed** relational model for future PostgreSQL migration, not currently enforced database relationships. Production migration to PostgreSQL with proper foreign key constraints, indexes, and relational integrity is future work.
+
+### Organizations entity (implemented in browser localStorage)
+The `organizations` collection contains:
+- **id**: string (UUID format) — unique organization identifier
+- **name**: string — organization name
+- **status**: 'Active' | 'Inactive' — organization status
+
+**organizationId foreign key relationships:**
+- `users.organizationId → organizations.id` (null for SuperAdmin role, which has global access)
+- `settings.organizationId → organizations.id` (sites are organization-scoped)
+- `products.organizationId → organizations.id` (product catalogs are per organization)
+- All operational tables include `organizationId → organizations.id`:
+  - `shifts.organizationId`
+  - `meters.organizationId`
+  - `allocations.organizationId` (sales allocations)
+  - `accounts.organizationId`
+  - `customers.organizationId`
+  - `transactions.organizationId`
+  - `sales.organizationId` (lubricant sales)
+  - `facilities.organizationId` (NFR facilities)
+  - `nfr.organizationId` (NFR entries)
+  - `receipts.organizationId` (stock receipts)
+  - `tanks.organizationId`
+  - `nozzles.organizationId`
+
 All proposed business tables receive UUID id, organization_id, created_at, updated_at, created_by. Site-scoped tables also receive site_id. Current site references are names, not stable foreign keys; migrate through an explicit name → site UUID mapping.
 
 | Browser collection | Proposed table | Principal fields and relationships |
 | --- | --- | --- |
-| profile/users | profiles, site_memberships | auth_user_id → Supabase Auth, name, email, phone, role (admin/operation_manager), status; membership site_id → sites. Never migrate demo passwords as production credentials. |
-| settings | sites | name, address, operating start time, status; manager assignment through membership. |
-| products | products | category Fuel/Lubricant, name, code, brand, pack, price, status; catalog per organization. |
+| organizations | organizations | id (UUID), name, status (Active/Inactive). Added 2026-12-09 for SuperAdmin multi-organization support. |
+| profile/users | profiles, site_memberships | auth_user_id → Supabase Auth, name, email, phone, role (superadmin/admin/operation_manager), organization_id → organizations (null for SuperAdmin), status; membership site_id → sites. Never migrate demo passwords as production credentials. |
+| settings | sites | organization_id → organizations, name, address, operating start time, status; manager assignment through membership. |
+| products | products | organization_id → organizations, category Fuel/Lubricant, name, code, brand, pack, price, status; catalog per organization. |
 | priceHistory | product_prices | product_id, old_price, price, effective_at, reason, actor. |
 | tanks | tanks | site_id, product_id → fuel product, name, capacity_litres, opening_litres, status. |
 | nozzles | nozzles | site_id, tank_id, product_id, name, opening_meter, status. |

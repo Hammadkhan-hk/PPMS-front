@@ -1,0 +1,24 @@
+---
+description: next/image rules and input render performance
+globs: "**/*.tsx"
+alwaysApply: false
+---
+
+# Images and inputs
+
+## Images
+
+- Content images use `next/image`. Set `width` and `height`, or `fill` plus `sizes`.
+- `priority` on the single above-the-fold image only.
+- Remote hosts must be listed in `images.remotePatterns`.
+- Fonts use `next/font`. Do not add a CSS font that shifts layout.
+- Inline SVG for icons. Do not run icons through `next/image`.
+
+## Inputs
+
+- Keep keystrokes in local state. Commit on submit, or debounce search by about 300ms.
+- A list must not subscribe to per-character Redux updates.
+- Shareable filters go in the URL `searchParams`, not a slice.
+- Every control has a label, the right `type`, and `autoComplete` when the field is known.
+- Validate with Zod in the server action. Show field errors beside the input.
+- Disable submit while the action is pending.

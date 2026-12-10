@@ -65,7 +65,7 @@ export function postReceipt(db: Row, entry: Row) {
   const next = structuredClone(db);
   next.receipts ??= [];
   if (next.receipts.some((r: Row) => r.id === entry.id)) return next;
-  next.receipts.unshift({ ...entry, shift: shift.id, businessDate: shift.date, productName: product.name, pack: pack ? product.pack : '', tankName: tank?.name, status: 'Posted' });
+  next.receipts.unshift({ ...entry, organizationId: entry.organizationId || shift.organizationId, shift: shift.id, businessDate: shift.date, productName: product.name, pack: pack ? product.pack : '', tankName: tank?.name, status: 'Posted' });
   if (pack) {
     const item=next.products.find((p:Row)=>p.id===product.id);
     item.stock=Number(product.stock||0)+entry.qty;

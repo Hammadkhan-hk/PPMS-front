@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Droplets, Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import {receivedLitres} from './operations';
-import { Row, sites } from './model';
+import { Row } from './model';
 
 type Props = {
   db: Row;
   site: string;
+  sites: string[];
   save: (next: Row, action: string) => void;
   notify: (message: string) => void;
 };
@@ -19,7 +20,7 @@ function hasTankRecords(db: Row, id: string) {
     || db.shifts.some((r: Row) => Object.hasOwn(r.dips || {}, id));
 }
 
-function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: Editor; close: () => void}) {
+function TankDialog({ db, site, sites, save, notify, editor, close }: Props & {editor: Editor; close: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const { tank, mode } = editor;
@@ -55,7 +56,7 @@ function TankDialog({ db, site, save, notify, editor, close }: Props & {editor: 
         const sold = db.meters.filter((m: Row) => m.tank === tank!.id && m.shift === relevant?.id).reduce((n: number,m: Row) => n + m.closing - m.opening - m.testing, 0);
         if (capacity < Math.max(opening + received - sold, relevant?.dips?.[tank!.id] || 0)) return setError('Capacity must cover the recorded stock in this tank.');
       }
-      const record = { ...tank, id: tank?.id || 'T-' + crypto.randomUUID(), name, site: station, product, capacity, opening };
+      const record = { ...tank, id: tank?.id || 'T-' + crypto.randomUUID(), name, site: station, organizationId: tank?.organizationId||db.activeOrganizationId||db.settings.find((setting:Row)=>setting.site===station)?.organizationId, product, capacity, opening };
       if (tank) next.tanks = next.tanks.map((t: Row) => t.id === tank.id ? record : t);
       else next.tanks.push(record);
       save(next, (tank ? 'Edited tank ' : 'Created tank ') + name + ' · ' + record.id);

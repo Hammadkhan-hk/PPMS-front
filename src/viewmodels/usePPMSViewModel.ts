@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { managerView, mergeManager } from '../manager';
 import { loadWorkspace, seed, storageKey, type Row } from '../model';
+import { mergeOrganizationView, organizationView, resolveSessionUser } from '../roles';
 
 export function usePPMSViewModel() {
   const [workspace, setWorkspace] = useState<Row>(() => {
@@ -39,9 +40,14 @@ export function usePPMSViewModel() {
     setSession(id);
   }
 
-  function saveWorkspace(next: Row, action: string, manager?: Row, actorName?: string) {
-    const updated = manager ? mergeManager(workspace, next, manager) : { ...next };
-    updated.audit = [{ id: Date.now(), action, site: manager?.site, at: new Date().toLocaleString(), by: actorName }, ...workspace.audit];
+  function saveWorkspace(next: Row, action: string, account?: Row, actorName?: string) {
+    const organizationId = next.activeOrganizationId || account?.organizationId;
+    const updated = account?.role === 'Operation Manager'
+      ? mergeManager(workspace, next, account)
+      : account && ['Portal Admin', 'SuperAdmin'].includes(account.role)
+        ? mergeOrganizationView(workspace, next, organizationId, account.role === 'SuperAdmin')
+        : { ...next };
+    updated.audit = [{ id: Date.now(), action, site: account?.site, organizationId, at: new Date().toLocaleString(), by: actorName || account?.name }, ...workspace.audit];
     setWorkspace(updated);
     localStorage.setItem(storageKey, JSON.stringify(updated));
   }
@@ -50,5 +56,11 @@ export function usePPMSViewModel() {
     return manager ? managerView(workspace, manager) : workspace;
   }
 
-  return { workspace, setWorkspace, session, changeSession, theme, setTheme, saveWorkspace, viewForManager };
+  function viewForUser(user: Row | null, organizationId?: string) {
+    if (!user) return workspace;
+    if (user.role === 'Operation Manager') return managerView(workspace, user);
+    return organizationView(workspace, organizationId || user.organizationId, user);
+  }
+
+  return { workspace, setWorkspace, session, changeSession, theme, setTheme, saveWorkspace, viewForManager, viewForUser, resolveUser: (id = session) => resolveSessionUser(workspace, id) };
 }
