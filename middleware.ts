@@ -1,3 +1,5 @@
+// Next.js 15 uses middleware.ts at root.
+// Next.js 16+ uses src/proxy.ts with a proxy export. See nextjs-fullstack.md.
 import { type NextRequest } from 'next/server';
 import { updateSession } from './utils/supabase/middleware';
 

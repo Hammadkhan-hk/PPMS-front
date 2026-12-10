@@ -1,59 +1,337 @@
 /* PPMS typography source of truth. Never add page-local font-size overrides. */
-:root{
- font-size:100%;
- --text-meta:.8125rem;
- --text-label:.875rem;
- --text-body:1rem;
- --text-heading-small:1.125rem;
- --text-heading:1.25rem;
- --text-drawer:1.5rem;
- --text-title:2rem;
- --text-metric:2rem;
- --navigation-text-size:var(--text-label);
+:root {
+    font-size: 100%;
+    --text-meta: .8125rem;
+    --text-label: .875rem;
+    --text-body: 1rem;
+    --text-heading-small: 1.125rem;
+    --text-heading: 1.25rem;
+    --text-drawer: 1.5rem;
+    --text-title: 2rem;
+    --text-metric: 2rem;
+    --navigation-text-size: var(--text-label);
 }
-body{font-size:var(--text-body);line-height:1.5}
-button,input,select,textarea{font-family:inherit;line-height:1.5}
-h1,.page-heading h1,.auth-card h1{font-size:var(--text-title);line-height:1.25;letter-spacing:-.025em;font-weight:600}
-h2,.panel-head h2,.site-card h2,.quick-panel h2,.panel-head h2.sales-summary-title{font-size:var(--text-heading);line-height:1.4;font-weight:600}
-h3,.empty h3{font-size:var(--text-heading-small);line-height:1.4;font-weight:600}
-.drawer-head h2{font-size:var(--text-drawer);line-height:1.3}
-p,.page-heading p,.auth-card>p,.info-box,.info-box p,.info-box strong,.form-summary,.form-summary p,.form-error,.check-row,.toast,dl>div{font-size:var(--text-body)}
-input,select,textarea,.search-box input,input[type=date],.ops-summary input{font-size:var(--text-body);min-height:2.75rem}
-.field,.sales-filters label,.report-filter label{font-size:var(--text-label);line-height:1.5}
-button,.button,.small-button,.text-button,.theme-toggle,.logout,.tabs button,.period-tabs button,.mini-tabs button,.panel-head .text-button,.quick-panel button,.attention-item button{font-size:var(--text-label);line-height:1.5}
-.nav-item{font-size:var(--navigation-text-size);white-space:normal;min-height:2.75rem;line-height:1.45}
-.nav-label,.eyebrow,.drawer-head .eyebrow{font-size:var(--text-meta);line-height:1.5;letter-spacing:.075em}
-.workspace strong,.profile strong,.breadcrumb,.breadcrumb strong,.site-select select,.date-display,.stat-label,.filter-right,.shift-banner>div:first-child,.attention-item strong,.report-count{font-size:var(--text-label)}
-small,.small,.helper,.workspace small,.profile small,.brand-reg,.demo-label,.demo-tag,.avatar,.top-avatar,.stat-note,.panel-head p,.chart-caption,.legend,.donut-center span,.donut-center small,.mix-list small,.count,.badge,.attention-count,.attention-item p,.quick-bottom,.mini-summary,footer,.station-cell small,.transaction-cell small,.shift-banner .muted,.tank-level small,.site-card p,.empty p,.expense-summary p,.dashboard-report td small,.meter-note,.report-expense-total span,.report-help{font-size:var(--text-meta);line-height:1.5}
-.stat-value,.tank-level strong,.manager-day-total{font-size:var(--text-metric);line-height:1.2;font-variant-numeric:tabular-nums}
-.stat-value small{font-size:var(--text-body)}
-.brand,.auth-brand{font-size:var(--text-title)}
-.auth-brand span,.avatar.large{font-size:var(--text-body)}
-.donut-center strong,.report-expense-total strong{font-size:var(--text-heading);line-height:1.3}
-.mix-list>div,.mix-list b,.mini-summary b{font-size:var(--text-label)}
-th,.ops-summary th,.dashboard-report th,.dashboard-report .meter-summary-table th{font-size:var(--text-label);line-height:1.5;letter-spacing:.025em}
-td,.ops-summary td,.dashboard-report td,.dashboard-report tfoot,.dashboard-report .meter-summary-table td{font-size:var(--text-body);line-height:1.5}
-.ops-summary td strong{font-size:inherit}
-.ops-summary th small{font-size:var(--text-meta)}
+
+body {
+    font-size: var(--text-body);
+    line-height: 1.5
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+    line-height: 1.5
+}
+
+h1,
+.page-heading h1,
+.auth-card h1 {
+    font-size: var(--text-title);
+    line-height: 1.25;
+    letter-spacing: -.025em;
+    font-weight: 600
+}
+
+h2,
+.panel-head h2,
+.site-card h2,
+.quick-panel h2,
+.panel-head h2.sales-summary-title {
+    font-size: var(--text-heading);
+    line-height: 1.4;
+    font-weight: 600
+}
+
+h3,
+.empty h3 {
+    font-size: var(--text-heading-small);
+    line-height: 1.4;
+    font-weight: 600
+}
+
+.drawer-head h2 {
+    font-size: var(--text-drawer);
+    line-height: 1.3
+}
+
+p,
+.page-heading p,
+.auth-card>p,
+.info-box,
+.info-box p,
+.info-box strong,
+.form-summary,
+.form-summary p,
+.form-error,
+.check-row,
+.toast,
+dl>div {
+    font-size: var(--text-body)
+}
+
+input,
+select,
+textarea,
+.search-box input,
+input[type=date],
+.ops-summary input {
+    font-size: var(--text-body);
+    min-height: 2.75rem
+}
+
+.field,
+.sales-filters label,
+.report-filter label {
+    font-size: var(--text-label);
+    line-height: 1.5
+}
+
+button,
+.button,
+.small-button,
+.text-button,
+.theme-toggle,
+.logout,
+.tabs button,
+.period-tabs button,
+.mini-tabs button,
+.panel-head .text-button,
+.quick-panel button,
+.attention-item button {
+    font-size: var(--text-label);
+    line-height: 1.5
+}
+
+.nav-item {
+    font-size: var(--navigation-text-size);
+    white-space: normal;
+    min-height: 2.75rem;
+    line-height: 1.45
+}
+
+.nav-label,
+.eyebrow,
+.drawer-head .eyebrow {
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    letter-spacing: .075em
+}
+
+.workspace strong,
+.profile strong,
+.breadcrumb,
+.breadcrumb strong,
+.site-select select,
+.date-display,
+.stat-label,
+.filter-right,
+.shift-banner>div:first-child,
+.attention-item strong,
+.report-count {
+    font-size: var(--text-label)
+}
+
+small,
+.small,
+.helper,
+.workspace small,
+.profile small,
+.brand-reg,
+.demo-label,
+.demo-tag,
+.avatar,
+.top-avatar,
+.stat-note,
+.panel-head p,
+.chart-caption,
+.legend,
+.donut-center span,
+.donut-center small,
+.mix-list small,
+.count,
+.badge,
+.attention-count,
+.attention-item p,
+.quick-bottom,
+.mini-summary,
+footer,
+.station-cell small,
+.transaction-cell small,
+.shift-banner .muted,
+.tank-level small,
+.site-card p,
+.empty p,
+.expense-summary p,
+.dashboard-report td small,
+.meter-note,
+.report-expense-total span,
+.report-help {
+    font-size: var(--text-meta);
+    line-height: 1.5
+}
+
+.stat-value,
+.tank-level strong,
+.manager-day-total {
+    font-size: var(--text-metric);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums
+}
+
+.stat-value small {
+    font-size: var(--text-body)
+}
+
+.brand,
+.auth-brand {
+    font-size: var(--text-title)
+}
+
+.auth-brand span,
+.avatar.large {
+    font-size: var(--text-body)
+}
+
+.donut-center strong,
+.report-expense-total strong {
+    font-size: var(--text-heading);
+    line-height: 1.3
+}
+
+.mix-list>div,
+.mix-list b,
+.mini-summary b {
+    font-size: var(--text-label)
+}
+
+th,
+.ops-summary th,
+.dashboard-report th,
+.dashboard-report .meter-summary-table th {
+    font-size: var(--text-label);
+    line-height: 1.5;
+    letter-spacing: .025em
+}
+
+td,
+.ops-summary td,
+.dashboard-report td,
+.dashboard-report tfoot,
+.dashboard-report .meter-summary-table td {
+    font-size: var(--text-body);
+    line-height: 1.5
+}
+
+.ops-summary td strong {
+    font-size: inherit
+}
+
+.ops-summary th small {
+    font-size: var(--text-meta)
+}
+
 /* Allow the same readable scale to reflow rather than shrinking text on mobile. */
-.panel-head,.page-heading,.heading-actions,.dashboard-filters,.filterbar,.filter-right,.shift-banner,.drawer-footer{flex-wrap:wrap;gap:1rem}
-.panel-head>div,.page-heading>div,.stat,.profile>div,.workspace>div{min-width:0}
-.button,.theme-toggle{min-height:2.75rem;height:auto;white-space:normal}
-.badge{white-space:nowrap}
-.stat-value{overflow-wrap:anywhere}
-.table-scroll{max-width:100%;overflow-x:auto}
-.donut{min-height:220px}
-.donut-center{max-width:160px}
-.mix-list>div{flex-wrap:wrap;gap:.5rem}
-input[type=checkbox],input[type=radio]{min-height:initial}
-@media(max-width:600px){
- :root{--text-title:1.75rem;--text-metric:1.75rem}
- .date-display{flex-wrap:wrap;gap:.5rem}
- .period-tabs{flex-wrap:wrap}
- .page-heading h1{overflow-wrap:anywhere}
- .topbar{height:auto;min-height:72px;gap:.5rem;flex-wrap:wrap}
- .drawer-footer .button{flex:1}
+.panel-head,
+.page-heading,
+.heading-actions,
+.dashboard-filters,
+.filterbar,
+.filter-right,
+.shift-banner,
+.drawer-footer {
+    flex-wrap: wrap;
+    gap: 1rem
 }
-.shift-expenses-heading p,.expense-detail-row p,.expense-empty{font-size:var(--text-meta)}
-.expense-disclosure summary{font-size:var(--text-label)}
-.logout-dialog h2{font-size:var(--text-drawer)}
+
+.panel-head>div,
+.page-heading>div,
+.stat,
+.profile>div,
+.workspace>div {
+    min-width: 0
+}
+
+.button,
+.theme-toggle {
+    min-height: 2.75rem;
+    height: auto;
+    white-space: normal
+}
+
+.badge {
+    white-space: nowrap
+}
+
+.stat-value {
+    overflow-wrap: anywhere
+}
+
+.table-scroll {
+    max-width: 100%;
+    overflow-x: auto
+}
+
+.donut {
+    min-height: 220px
+}
+
+.donut-center {
+    max-width: 160px
+}
+
+.mix-list>div {
+    flex-wrap: wrap;
+    gap: .5rem
+}
+
+input[type=checkbox],
+input[type=radio] {
+    min-height: initial
+}
+
+@media(max-width:600px) {
+    :root {
+        --text-title: 1.75rem;
+        --text-metric: 1.75rem
+    }
+
+    .date-display {
+        flex-wrap: wrap;
+        gap: .5rem
+    }
+
+    .period-tabs {
+        flex-wrap: wrap
+    }
+
+    .page-heading h1 {
+        overflow-wrap: anywhere
+    }
+
+    .topbar {
+        height: auto;
+        min-height: 72px;
+        gap: .5rem;
+        flex-wrap: wrap
+    }
+
+    .drawer-footer .button {
+        flex: 1
+    }
+}
+
+.shift-expenses-heading p,
+.expense-detail-row p,
+.expense-empty {
+    font-size: var(--text-meta)
+}
+
+.expense-disclosure summary {
+    font-size: var(--text-label)
+}
+
+.logout-dialog h2 {
+    font-size: var(--text-drawer)
+}

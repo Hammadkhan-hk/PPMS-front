@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const outputDir=await mkdtemp(join(tmpdir(),'ppms-week-tests-'));
-await build({entryPoints:['src/demoWeek.ts','src/dashboardReport.ts'],outdir:outputDir,bundle:true,platform:'node',format:'esm',outExtension:{'.js':'.mjs'}});
+await build({entryPoints:['src/lib/api/demoWeek.ts','src/lib/api/dashboardReport.ts'],outdir:outputDir,bundle:true,platform:'node',format:'esm',outExtension:{'.js':'.mjs'}});
 const {addDemoWeek}=await import(pathToFileURL(join(outputDir,'demoWeek.mjs')));
 const {reportData}=await import(pathToFileURL(join(outputDir,'dashboardReport.mjs')));
 const db={settings:[{site:'hascol10'}],shifts:[],products:[],meters:[],nozzles:[],tanks:[],accounts:[],transactions:[],audit:[]};

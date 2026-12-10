@@ -1,5 +1,9 @@
 # PPMS change history
 
+## 2025-01-11 — Next.js fullstack refactor
+- Refactored project structure to follow Next.js fullstack best practices: enabled TypeScript strict mode, reorganized folders per nextjs-fullstack.md, added Redux Toolkit store infrastructure, fixed React key warnings.
+- No behavior changes; all existing functionality preserved.
+
 ## 2026-12-09 — Supabase session scaffolding
 - Added Supabase SSR/browser client helpers and middleware to refresh cookie-backed sessions.
 - Configured local Supabase URL and publishable key; `.env*.local` files are ignored by Git.

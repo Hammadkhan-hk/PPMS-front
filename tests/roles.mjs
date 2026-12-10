@@ -12,28 +12,28 @@ const managerFile = join(outputDir, 'manager.mjs');
 const operationsFile = join(outputDir, 'operations.mjs');
 
 await build({
-  entryPoints: ['src/model.ts'],
+  entryPoints: ['src/lib/api/model.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',
   outfile: outputFile,
 });
 await build({
-  entryPoints: ['src/roles.ts'],
+  entryPoints: ['src/lib/api/roles.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',
   outfile: rolesFile,
 });
 await build({
-  entryPoints: ['src/manager.ts'],
+  entryPoints: ['src/lib/api/manager.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',
   outfile: managerFile,
 });
 await build({
-  entryPoints: ['src/operations.ts'],
+  entryPoints: ['src/lib/api/operations.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',

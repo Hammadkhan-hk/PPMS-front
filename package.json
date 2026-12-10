@@ -10,13 +10,16 @@
         "test": "node tests/demo-week.mjs && node tests/report-range.mjs && node tests/dashboard-report.mjs && node tests/roles.mjs"
     },
     "dependencies": {
+        "@reduxjs/toolkit": "^2.16.0",
         "@supabase/ssr": "0.12.7",
         "@supabase/supabase-js": "2.120.0",
         "lucide-react": "^0.468.0",
         "next": "^15.5.9",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
-        "recharts": "^2.15.0"
+        "react-redux": "^9.3.1",
+        "recharts": "^2.15.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@types/node": "20.17.6",
