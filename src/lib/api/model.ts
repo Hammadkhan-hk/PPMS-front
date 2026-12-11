@@ -7,7 +7,7 @@ export const sites=['hascol10'];
 export const storageKey='ppms-hascol10-v1';
 export function seed():Row {
  return {
-    organizations:[{id:defaultOrganizationId,name:'Hascol 10',status:'Active'}],
+    organizations:[{id:defaultOrganizationId,name:'PPMS Organization',status:'Active'}],
     profile:{id:'U-SUPERADMIN',name:'System Administrator',email:'superadmin@ppms.com',phone:'',role:'SuperAdmin',organizationId:null},
     users:[{id:'U-SUPERADMIN',name:'System Administrator',email:'superadmin@ppms.com',phone:'',role:'SuperAdmin',organizationId:null,status:'Active'}],
     settings:[],

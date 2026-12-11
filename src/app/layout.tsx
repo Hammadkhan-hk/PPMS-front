@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { StoreProvider } from '@/store/provider';
 import '@/style.css';
 import '@/typography.css';
+import '@/login.css';
 
 export const metadata: Metadata = {
   title: 'PPMS | Petrol Pump Management System',

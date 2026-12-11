@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Fuel, ChartNoAxesCombined, ArrowLeftRight, History, Package, ShoppingBag, Building2, Receipt, Wallet, Users, UserRoundCog, Settings, LogOut, ChevronDown, ChevronRight, Plus, ArrowUpRight, ArrowDownRight, Download, Search, Bell, Check, Clock, ArrowRight, Menu, X, SlidersHorizontal, MapPin, Droplets, CalendarDays, Ellipsis, ShieldCheck, FileText, Activity, TriangleAlert, Eye, Pencil, Trash2, CheckCheck, ArrowLeft, LockKeyhole, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Fuel, ChartNoAxesCombined, ArrowLeftRight, History, Package, ShoppingBag, Building2, Receipt, Wallet, Users, UserRoundCog, Settings, LogOut, ChevronDown, ChevronRight, Plus, ArrowUpRight, ArrowDownRight, Download, Search, Bell, Check, Clock, ArrowRight, Menu, X, SlidersHorizontal, MapPin, Droplets, CalendarDays, Ellipsis, ShieldCheck, FileText, Activity, TriangleAlert, Eye, EyeOff, Pencil, Trash2, CheckCheck, ArrowLeft, LockKeyhole, Sun, Moon, TrendingUp } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import { today, sites, money, number, liters, revenue, balance, outstanding, type Row } from '@/lib/api/model';
 import { defaultOrganizationId } from '@/lib/api/roles';
@@ -230,15 +230,135 @@ export default function PPMSAppView(): React.ReactElement {
   }
   const profileAccount = full.users.find((u: Row) => u.id === full.profile.id) || full.profile;
   const login = auth === 'login' || (!auth && !account);
-  if (auth || login) return <div className="auth-screen"><div className="auth-theme">{themeSwitch}</div><div className="auth-brand"><BrandLogo /></div><div className="auth-card"><span className="large-icon"><LockKeyhole size={27} /></span><h1>{login ? 'Welcome back.' : auth === 'forgot' ? 'Reset your password' : auth === 'otp' ? 'Check your code' : 'Choose a new password'}</h1><p>{login ? 'Your stations. One connected workspace.' : 'This is a demo authentication flow. No email is sent.'}</p><form onSubmit={async e => {
-    e.preventDefault(); if (login) {
-      const data = new FormData(e.currentTarget), email = String(data.get('email')).trim().toLowerCase(), password = String(data.get('password'));
-      const user = full.users.find((u: Row) => u.email.toLowerCase() === email && u.status === 'Active'), resolvedUser = user && resolveUser(user.id);
-      if (email === profileAccount.email.toLowerCase() && resolveUser('admin') && (profileAccount.credential ? await passwordHash(password, profileAccount.credential.salt) === profileAccount.credential.hash : password === 'default')) changeSession('admin');
-      else if (resolvedUser && (user?.credential ? await passwordHash(password, user.credential.salt) === user.credential.hash : password === 'default')) changeSession(user.id);
-      else setLoginError('Check your email and password or contact your portal administrator.');
-    } else setAuth(auth === 'forgot' ? 'otp' : auth === 'otp' ? 'reset' : 'login')
-  }}>{auth !== 'otp' && auth !== 'reset' && <label className="field">Email address<input name="email" autoComplete="username" type="email" required /></label>}{login && <><label className="field">Password<input name="password" autoComplete="current-password" type="password" required /></label><button type="button" className="text-button" onClick={() => setAuth('forgot')}>Forgot password?</button></>}{auth === 'otp' && <><label className="field">Verification code<input pattern="123456" required placeholder="123456" /></label><p className="helper">Use 123456 to preview verification.</p></>}{auth === 'reset' && <label className="field">New password<input type="password" minLength={8} required /></label>}{login && loginError && <p role="alert" className="form-error">{loginError}</p>}<button className="button primary full">{login ? 'Sign in' : auth === 'forgot' ? 'Continue to verification' : auth === 'otp' ? 'Verify code' : 'Reset password'}<ArrowRight size={16} /></button></form>{!login && <button className="text-button" onClick={() => setAuth('login')}>Back to sign in</button>}</div></div>;
+  const [showPassword, setShowPassword] = useState(false);
+  if (auth || login) return <main className="login-page">
+    <section className="login-story" aria-label="About PPMS">
+      <div className="login-story-logo">
+        {theme === 'dark' ? (
+          <img src="/brand/PPMS-mint.svg" alt="PPMS" width="140" />
+        ) : (
+          <img src="/brand/PPMS-petrol.svg" alt="PPMS" width="140" />
+        )}
+      </div>
+      <div className="login-story-copy">
+        <span className="login-kicker">PETROL PUMP MANAGEMENT SYSTEM</span>
+        <h2>Every station.<br />One clear view.</h2>
+        <p>Bring your sales, stock and daily operations together in one connected workspace.</p>
+      </div>
+      <div className="login-art" aria-hidden="true">
+        <div className="login-orbit"></div>
+        <svg className="login-station" viewBox="0 0 640 390" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="station-ground" x1="85" y1="210" x2="580" y2="370" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#426c68" />
+              <stop offset="1" stopColor="#1c4246" />
+            </linearGradient>
+            <linearGradient id="station-roof" x1="130" y1="90" x2="500" y2="160" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#c4ffe0" />
+              <stop offset="1" stopColor="#70c9ac" />
+            </linearGradient>
+          </defs>
+          <path d="M48 282 293 160 603 291 355 376Z" fill="url(#station-ground)" />
+          <path d="m48 282 307 80 248-71-248 85Z" fill="#143b3e" />
+          <path d="m75 303 230 59m-132-94 319 76" stroke="#698a82" strokeWidth="2" strokeDasharray="15 12" />
+          <path d="m112 267 97-48 79 35-99 49Z" fill="#a6f2cb" opacity=".12" />
+          <path d="m360 200 105-48 72 32v100l-105 48-72-32Z" fill="#264c4b" />
+          <path d="m432 232 105-48v100l-105 48Z" fill="#315f59" />
+          <path d="m360 200 72 32v100l-72-32Z" fill="#1b3e40" />
+          <path d="m447 240 68-31v48l-68 31Z" fill="#89c4b6" />
+          <path d="m456 243 22-10v39l-22 10Zm30-14 20-9v39l-20 9Z" fill="#193f44" />
+          <path d="m371 221 42 19v57l-42-19Z" fill="#72a89a" />
+          <path d="m378 231 27 12v44l-27-12Z" fill="#14383c" />
+          <path d="m153 118 16 7v151l-16-7Z" fill="#47756a" />
+          <path d="m169 125 11-6v150l-11 7Z" fill="#8fc6b0" />
+          <path d="m426 153 16 7v148l-16-7Z" fill="#47756a" />
+          <path d="m442 160 11-6v148l-11 6Z" fill="#8fc6b0" />
+          <g transform="translate(0 26)">
+            <path d="m227 180 41 17v83l-41-17Z" fill="#dcf9e7" />
+            <path d="m268 197 21-10v84l-21 9Z" fill="#8dc5ae" />
+            <path d="m227 180 22-10 40 17-21 10Z" fill="#b3ead1" />
+            <path d="m235 195 25 10v23l-25-10Z" fill="#173d40" />
+            <path d="m239 202 17 7m-17-1 12 5" stroke="#a6f2cb" strokeWidth="2" />
+            <path d="m236 237 23 10v18l-23-10Z" fill="#59a58b" />
+            <path d="M283 203c27 4 24 25 24 45 0 25-19 22-19 7v-16" stroke="#133438" strokeWidth="7" strokeLinecap="round" />
+            <path d="m284 230 9 4v15l-9-4Z" fill="#a6f2cb" />
+            <path d="m323 220 32 14v66l-32-14Z" fill="#dcf9e7" />
+            <path d="m355 234 18-9v66l-18 9Z" fill="#8dc5ae" />
+            <path d="m323 220 18-9 32 14-18 9Z" fill="#b3ead1" />
+            <path d="m330 233 19 8v18l-19-8Z" fill="#173d40" />
+            <path d="m330 267 19 8v13l-19-8Z" fill="#59a58b" />
+            <path d="M368 239c18 1 20 15 20 31 0 18-13 19-13 7v-13" stroke="#133438" strokeWidth="5" strokeLinecap="round" />
+          </g>
+          <path d="m115 115 164-77 280 116-164 78Z" fill="url(#station-roof)" />
+          <path d="m115 115 280 117v23L115 138Z" fill="#53aa8c" />
+          <path d="m395 232 164-78v24l-164 77Z" fill="#b4f8d3" />
+          <path d="m147 116 134-62 244 101-133 63Z" stroke="#e3ffee" strokeWidth="2" opacity=".65" />
+          <ellipse cx="110" cy="252" rx="24" ry="11" fill="#173b3c" />
+          <path d="M108 248v-45" stroke="#7aa48b" strokeWidth="5" />
+          <path d="M108 174c-31 20-29 45 0 45 31 0 30-25 0-45Z" fill="#6ca886" />
+          <ellipse cx="567" cy="302" rx="17" ry="8" fill="#173b3c" />
+          <path d="M567 298v-29" stroke="#7aa48b" strokeWidth="4" />
+          <path d="M567 245c-23 16-22 34 0 34 23 0 22-18 0-34Z" fill="#8bc5a0" />
+          <circle cx="530" cy="80" r="5" fill="#a6f2cb" opacity=".6" />
+          <circle cx="116" cy="177" r="3" fill="#a6f2cb" opacity=".4" />
+        </svg>
+        <div className="login-float login-float-sales">
+          <span className="login-mini-icon"><ChartNoAxesCombined size={20} /></span>
+          <div>
+            <small>Business overview</small>
+            <strong>Clarity in every shift.</strong>
+          </div>
+          <svg viewBox="0 0 70 30" width="70" height="30">
+            <path d="M2 26 16 18 27 21 40 10 50 14 68 2" fill="none" stroke="#a6f2cb" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <div className="login-float login-float-check">
+          <span className="login-mini-icon"><Check size={18} /></span>
+          <div>
+            <strong>Everything connected</strong>
+            <small>People. Pumps. Performance.</small>
+          </div>
+        </div>
+      </div>
+      <div className="login-story-footer">
+        <span><ShieldCheck size={17} />Built for your daily operations</span>
+        <span>PPMS</span>
+      </div>
+    </section>
+    <section className="login-form-side">
+      <div className="login-theme">{themeSwitch}</div>
+      <div className="login-form-wrap">
+        <div className="login-form-logo">
+          {theme === 'dark' ? (
+            <img src="/brand/PPMS-mint.svg" alt="PPMS" width="140" />
+          ) : (
+            <img src="/brand/PPMS-petrol.svg" alt="PPMS" width="140" />
+          )}
+        </div>
+        <span className="login-form-kicker">YOUR STATION WORKSPACE</span>
+        <h1>{login ? 'Welcome back.' : auth === 'forgot' ? 'Reset your password' : auth === 'otp' ? 'Check your code' : 'Choose a new password'}</h1>
+        <p className="login-intro">{login ? 'Sign in and pick up where you left off.' : auth === 'forgot' ? 'Enter your email to receive a verification code.' : auth === 'otp' ? 'Enter the 6-digit code sent to your email.' : 'Create a strong password for your account.'}</p>
+        <form aria-busy="false" onSubmit={async e => {
+          e.preventDefault(); if (login) {
+            const data = new FormData(e.currentTarget), email = String(data.get('email')).trim().toLowerCase(), password = String(data.get('password'));
+            const user = full.users.find((u: Row) => u.email.toLowerCase() === email && u.status === 'Active'), resolvedUser = user && resolveUser(user.id);
+            if (email === profileAccount.email.toLowerCase() && resolveUser('admin') && (profileAccount.credential ? await passwordHash(password, profileAccount.credential.salt) === profileAccount.credential.hash : password === 'default')) changeSession('admin');
+            else if (resolvedUser && (user?.credential ? await passwordHash(password, user.credential.salt) === user.credential.hash : password === 'default')) changeSession(user.id);
+            else setLoginError('Check your email and password or contact your portal administrator.');
+          } else setAuth(auth === 'forgot' ? 'otp' : auth === 'otp' ? 'reset' : 'login')
+        }}>
+          {auth !== 'otp' && auth !== 'reset' && <><label className="field" htmlFor="login-email">Email address</label><div className="login-input"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg><input id="login-email" autoComplete="username" placeholder="you@company.com" defaultValue={login ? profileAccount.email : ''} required type="email" name="email" /></div></>}
+          {login && <><label className="field" htmlFor="login-password">Password</label><div className="login-input"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1" /><rect x="3" y="10" width="18" height="12" rx="2" /><path d="M7 10V7a5 5 0 0 1 10 0v3" /></svg><input id="login-password" autoComplete="current-password" placeholder="Enter your password" defaultValue="default" required type={showPassword ? 'text' : 'password'} name="password" /><button type="button" className="login-password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div></>}
+          {auth === 'otp' && <><label className="field" htmlFor="login-otp">Verification code</label><input id="login-otp" pattern="123456" required placeholder="123456" /><p className="helper">Use 123456 to preview verification.</p></>}
+          {auth === 'reset' && <><label className="field" htmlFor="login-new-password">New password</label><input id="login-new-password" type="password" minLength={8} placeholder="Enter new password" required /></>}
+          {login && loginError && <p role="alert" className="form-error">{loginError}</p>}
+          <button className="button primary full login-submit" type="submit">{login ? 'Sign in to workspace' : auth === 'forgot' ? 'Continue to verification' : auth === 'otp' ? 'Verify code' : 'Reset password'}</button>
+        </form>
+        {!login && <button type="button" className="text-button" onClick={() => setAuth('login')}>Back to sign in</button>}
+      </div>
+      <footer className="login-footer">© 2026 PPMS · Petrol Pump Management System</footer>
+    </section>
+  </main>;
   return <div className="app">
     <aside className={'sidebar ' + (mobile ? 'show' : '')}><a className="brand" href="#" onClick={e => { e.preventDefault(); go('Dashboard') }}><BrandLogo /></a><div className="workspace"><div className="workspace-icon"><Building2 size={19} /></div><div><strong>Workspace</strong><small>{manager ? 'Site Manager' : account?.role || 'Portal Admin'}</small></div><ShieldCheck size={15} /></div><nav>{navigation.map(([group, items]: any) => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{items.map(([name, I]: any) => <button key={name} className={'nav-item ' + (page === name ? 'active' : '')} disabled={!!manager && !shift && name !== 'Dashboard' && name !== 'Nozzle & Meter Readings'} onClick={() => go(name)}><I size={17} /><span>{name}</span>{page === name && <span className="active-dot" />}</button>)}</div>)}</nav><div className="sidebar-bottom"><button className="nav-item menu-signout" onClick={requestLogout}><LogOut size={17} /><span>Log out</span></button><button className="profile" onClick={() => go(manager ? 'Dashboard' : 'My Profile')}><span className="avatar">{initials}</span><div><strong>{db.profile.name}</strong><small>{account?.role || 'Portal Admin'}</small></div><ChevronDown size={14} /></button></div></aside>{mobile && <div className="mobile-shade" onClick={() => setMobile(false)} />}
     <div className="main"><header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" onClick={() => setMobile(!mobile)} aria-label="Open navigation"><Menu size={21} /></button><span>Workspace</span><ChevronRight size={13} /><strong>{page}</strong></div><div className="topbar-right">{themeSwitch}<div className="site-select">{isSuperAdmin && <select aria-label="Select organization" value={organizationId || ''} onChange={e => { setSelectedOrganizationId(e.target.value); sessionStorage.setItem('ppms-organization', e.target.value); setSite('All Sites'); setDetail(null); go('Dashboard') }}>{(full.organizations || []).filter((org: Row) => org.status === 'Active').map((org: Row) => <option key={org.id} value={org.id}>{org.name}</option>)}</select>}<Building2 size={15} />{manager ? <strong>{site}</strong> : <select aria-label="Select site" value={site} onChange={e => { setSite(e.target.value); setDetail(null) }}><option>All Sites</option>{organizationSites.map(s => <option key={s}>{s}</option>)}</select>}</div><span className="topbar-divider" /><button className="notification-button" title="Notifications" onClick={() => open('Notifications')}><Bell size={18} /><i /></button><button className="top-avatar" onClick={() => go(manager ? 'Dashboard' : 'My Profile')}>{initials}</button><button className="icon-button logout" title="Log out" onClick={requestLogout}><LogOut size={17} /></button></div></header><main className="content"><div className="print-identity"><BrandLogo />Petrol Pump Management System</div>{contents()}<footer><span>© 2026 PPMS · Petrol Pump Management System</span><span className="brand-files"><a href="/brand/PPMS-Brand-Guide.pdf" target="_blank" rel="noopener">Brand guide</a><a href="/brand/PPMS-Logo-Artwork.zip" download>Logo artwork</a></span><span><span className="live-dot" /> Data saved in this browser</span></footer></main></div>{modal && <Modal key={modal.kind + (modal.row?.id || '')} />}<div aria-live="polite" className={'toast ' + (toast ? 'visible' : '')}><Check size={17} />{toast}</div></div>
