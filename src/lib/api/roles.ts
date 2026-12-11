@@ -1,7 +1,7 @@
 import type { Row } from './model';
 
 export const defaultOrganizationId = 'ORG-HASCOL10';
-export const superAdminEmail = 'superadmin@ppms.demo';
+export const superAdminEmail = 'superadmin@ppms.com';
 
 const organizationCollections = [
   'settings',
@@ -43,31 +43,66 @@ export function migrateOrganizations(workspace: Row): Row {
 
   const profile = {
     ...workspace.profile,
-    id: workspace.profile?.id || 'U-ADMIN',
-    role: 'Portal Admin',
-    organizationId: workspace.profile?.organizationId || defaultOrganization.id,
+    // If profile has SuperAdmin ID but isn't SuperAdmin role, give it a different ID to avoid conflict
+    id: (workspace.profile?.id === 'U-SUPERADMIN' && workspace.profile?.role !== 'SuperAdmin') 
+      ? 'U-ADMIN' 
+      : (workspace.profile?.id || 'U-ADMIN'),
+    role: workspace.profile?.role === 'SuperAdmin' ? 'SuperAdmin' : 'Portal Admin',
+    organizationId: workspace.profile?.role === 'SuperAdmin' ? null : (workspace.profile?.organizationId || defaultOrganization.id),
   };
   const users: Row[] = (workspace.users || []).map((user: Row) => {
     const role = user.role || 'Operation Manager';
+    // SuperAdmin should never have an organizationId
+    if (role === 'SuperAdmin') {
+      return { ...user, role: 'SuperAdmin', organizationId: null };
+    }
     const organizationId = user.organizationId !== undefined
       ? user.organizationId
       : organizationBySite.get(normalizedSite(user.site)) || (organizations.length === 1 ? defaultOrganization.id : undefined);
     return { ...user, role, organizationId };
   });
 
-  const profileUserIndex = users.findIndex((user) => user.id === profile.id || user.email?.toLowerCase() === profile.email?.toLowerCase());
-  if (profileUserIndex < 0) {
-    users.push({ ...profile, status: profile.status || 'Active' });
-  } else {
-    users[profileUserIndex] = {
+  // First check if profile ID already exists in users (idempotency check)
+  const profileIdIndex = users.findIndex((user) => user.id === profile.id);
+  
+  if (profileIdIndex >= 0) {
+    // Profile with this ID already exists - update in place
+    const existingUser = users[profileIdIndex];
+    users[profileIdIndex] = {
       ...profile,
-      ...users[profileUserIndex],
+      ...existingUser,
       id: profile.id,
-      role: 'Portal Admin',
-      organizationId: users[profileUserIndex].organizationId || profile.organizationId,
+      role: existingUser.role || profile.role,
+      organizationId: existingUser.role === 'SuperAdmin' ? null : (existingUser.organizationId || profile.organizationId),
     };
+  } else {
+    // Profile ID not found - check by email for SuperAdmin case
+    const profileEmailIndex = users.findIndex((user) => user.email?.toLowerCase() === profile.email?.toLowerCase());
+    
+    if (profileEmailIndex >= 0) {
+      const existingUser = users[profileEmailIndex];
+      // If SuperAdmin exists with same email but profile is Portal Admin with different ID, add Portal Admin
+      if (existingUser.role === 'SuperAdmin' && profile.role !== 'SuperAdmin') {
+        users.push({ ...profile, status: profile.status || 'Active' });
+      } else if (existingUser.role === 'SuperAdmin' && profile.role === 'SuperAdmin') {
+        // Both are SuperAdmin - merge, preserving SuperAdmin role and ID
+        users[profileEmailIndex] = {
+          ...profile,
+          ...existingUser,
+          id: existingUser.id,
+          role: 'SuperAdmin',
+          organizationId: null,
+        };
+      }
+      // else: email match but not SuperAdmin case - profile ID was already checked above, so this is a different user
+    } else if (profile.role !== 'SuperAdmin') {
+      // No match by ID or email, and not SuperAdmin - add profile
+      users.push({ ...profile, status: profile.status || 'Active' });
+    }
+    // else: profile is SuperAdmin but not found - will be added by SuperAdmin check below
   }
 
+  // Add SuperAdmin if none exists
   if (!users.some((user) => user.role === 'SuperAdmin')) {
     users.unshift({
       id: 'U-SUPERADMIN',
@@ -110,11 +145,11 @@ export function resolveSessionUser(workspace: Row, sessionId: string): Row | nul
       ...profile,
       ...account,
       id: profile.id || 'U-ADMIN',
-      role: 'Portal Admin',
-      organizationId: account?.organizationId || profile.organizationId || defaultOrganizationId,
+      role: profile.role === 'SuperAdmin' ? 'SuperAdmin' : 'Portal Admin',
+      organizationId: profile.role === 'SuperAdmin' ? null : (account?.organizationId || profile.organizationId || defaultOrganizationId),
       status: account?.status || profile.status || 'Active',
     };
-    const organization = (workspace.organizations || []).find((item: Row) => item.id === resolved.organizationId);
+    const organization = resolved.role === 'SuperAdmin' ? { status: 'Active' } : (workspace.organizations || []).find((item: Row) => item.id === resolved.organizationId);
     return resolved.status === 'Active' && organization?.status === 'Active' ? resolved : null;
   }
 
@@ -199,12 +234,35 @@ export function mergeOrganizationView(workspace: Row, next: Row, organizationId:
   merged.allocations = Object.fromEntries([...allocations, ...selectedAllocations]);
 
   if (next.profile?.id === workspace.profile?.id) {
-    merged.profile = { ...workspace.profile, ...next.profile };
+    // Preserve SuperAdmin role and organizationId when merging
+    if (workspace.profile?.role === 'SuperAdmin') {
+      merged.profile = { ...workspace.profile, ...next.profile, role: 'SuperAdmin', organizationId: null };
+    } else {
+      merged.profile = { ...workspace.profile, ...next.profile };
+    }
   } else if (next.profile?.id) {
-    merged.users = merged.users.map((user: Row) => user.id === next.profile.id ? { ...user, ...next.profile } : user);
+    merged.users = merged.users.map((user: Row) => {
+      if (user.id === next.profile.id) {
+        // Preserve SuperAdmin when updating users
+        if (user.role === 'SuperAdmin') {
+          return { ...user, ...next.profile, role: 'SuperAdmin', organizationId: null };
+        }
+        return { ...user, ...next.profile };
+      }
+      return user;
+    });
   }
   if (merged.profile?.id) {
-    merged.users = merged.users.map((user: Row) => user.id === merged.profile.id ? { ...user, ...merged.profile } : user);
+    merged.users = merged.users.map((user: Row) => {
+      if (user.id === merged.profile.id) {
+        // Preserve SuperAdmin when syncing profile to users
+        if (merged.profile.role === 'SuperAdmin') {
+          return { ...user, ...merged.profile, role: 'SuperAdmin', organizationId: null };
+        }
+        return { ...user, ...merged.profile };
+      }
+      return user;
+    });
   }
 
   return merged;

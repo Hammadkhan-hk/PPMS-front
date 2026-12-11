@@ -74,6 +74,6 @@ export function postReceipt(db: Row, entry: Row) {
   return next;
 }
 export function allocation(total: number, credit: number, card: number, own: number) {
-  const cash = Math.round((total - credit - card - own) * 100) / 100;
+  const cash = total - credit - card - own;
   return { cash, valid: [credit,card,own,cash].every(n => Number.isFinite(n) && n >= 0) };
 }

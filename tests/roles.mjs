@@ -47,11 +47,14 @@ const { postReceipt } = await import(pathToFileURL(operationsFile));
 const workspace = seed();
 
 assert.equal(workspace.organizations?.length, 1);
-assert.equal(workspace.profile.role, 'Portal Admin');
+assert.equal(workspace.profile.role, 'SuperAdmin');
 assert.ok(workspace.users.some((user) => user.role === 'SuperAdmin'));
-assert.ok(workspace.users.some((user) => user.role === 'Operation Manager'));
+assert.equal(workspace.settings.length, 0); // Fresh start - no sites
 
 const legacy = seed();
+// Add test data for migration test since fresh start has no Portal Admin or Operation Manager
+legacy.users.push({ id: 'U-NAZAR', name: 'Nazar Khan', email: 'nazar@ppms.demo', role: 'Operation Manager', site: 'hascol10', status: 'Active' });
+legacy.settings.push({ id: 'SITE-HASCOL10', name: 'hascol10', site: 'hascol10', address: '', start: '07:00', manager: 'Nazar Khan', status: 'Active' });
 delete legacy.organizations;
 delete legacy.profile.role;
 delete legacy.profile.organizationId;
@@ -170,15 +173,24 @@ assert.ok(globalMerged.users.some((user) => user.id === 'U-ADMIN-C'));
 assert.ok(globalMerged.settings.some((site) => site.id === 'SITE-C'));
 
 assert.equal(typeof resolveSessionUser, 'function');
-assert.equal(resolveSessionUser(workspace, 'admin').role, 'Portal Admin');
 assert.equal(resolveSessionUser(workspace, 'U-SUPERADMIN').role, 'SuperAdmin');
-assert.equal(resolveSessionUser(workspace, 'U-NAZAR').role, 'Operation Manager');
-const inactiveAccountWorkspace = structuredClone(workspace);
-inactiveAccountWorkspace.users.find((user) => user.id === 'U-NAZAR').status = 'Inactive';
-assert.equal(resolveSessionUser(inactiveAccountWorkspace, 'U-NAZAR'), null);
-const inactiveOrganizationWorkspace = structuredClone(workspace);
+// Fresh start: no Portal Admin or Operation Manager in seed - create test data
+const testWorkspaceForResolve = {
+  ...workspace,
+  users: [
+    ...workspace.users,
+    { id: 'U-PORTAL-TEST', email: 'portal@test.com', role: 'Portal Admin', organizationId: 'ORG-HASCOL10', status: 'Active' },
+    { id: 'U-MANAGER-TEST', email: 'manager@test.com', role: 'Operation Manager', organizationId: 'ORG-HASCOL10', site: 'test-site', status: 'Active' },
+  ],
+};
+assert.equal(resolveSessionUser(testWorkspaceForResolve, 'U-PORTAL-TEST').role, 'Portal Admin');
+assert.equal(resolveSessionUser(testWorkspaceForResolve, 'U-MANAGER-TEST').role, 'Operation Manager');
+const inactiveAccountWorkspace = structuredClone(testWorkspaceForResolve);
+inactiveAccountWorkspace.users.find((user) => user.id === 'U-MANAGER-TEST').status = 'Inactive';
+assert.equal(resolveSessionUser(inactiveAccountWorkspace, 'U-MANAGER-TEST'), null);
+const inactiveOrganizationWorkspace = structuredClone(testWorkspaceForResolve);
 inactiveOrganizationWorkspace.organizations[0].status = 'Inactive';
-assert.equal(resolveSessionUser(inactiveOrganizationWorkspace, 'U-NAZAR'), null);
+assert.equal(resolveSessionUser(inactiveOrganizationWorkspace, 'U-MANAGER-TEST'), null);
 assert.equal(resolveSessionUser(workspace, 'unknown-user'), null);
 
 const orgAView = organizationView(twoOrganizations, 'ORG-A', portalAdmin);

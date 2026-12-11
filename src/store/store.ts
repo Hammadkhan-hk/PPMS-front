@@ -1,8 +1,17 @@
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, createSlice } from '@reduxjs/toolkit';
+
+// Placeholder UI slice to prevent empty reducer error
+const uiSlice = createSlice({
+  name: 'ui',
+  initialState: {},
+  reducers: {},
+});
 
 export const makeStore = () => {
   return configureStore({
-    reducer: {},
+    reducer: {
+      ui: uiSlice.reducer,
+    },
   });
 };
 
