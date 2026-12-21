@@ -1,5 +1,38 @@
 # PPMS change history
 
+## 2026-12-22 — Turning tanks off
+- Added the missing button to turn a tank off or on (TANK-01). A tank can be turned off only after its nozzles are, and a nozzle can be turned on only while its tank is on. Fuel cannot be received into a tank that is off.
+
+## 2026-12-22 — Role split, security and screen fixes
+Roles
+- Added docs/ROLE_ACCESS.md as the source of truth for roles. The rules live in `src/lib/api/permissions.ts` and are checked on screen, on submit and on save.
+- Portal Admins now only view users and sites, except that they can set a new password for a manager in their organization and turn that manager off or on. Operation Managers can set up tanks and nozzles, receive fuel and lubricants, and view prices, all for their own site.
+- Added a Change History page for SuperAdmin and Portal Admin.
+
+Sign-in
+- Removed the built-in password, the pre-filled SuperAdmin login and the reset screen that never saved anything. The first run asks for the SuperAdmin password. Users without a saved password need one from the SuperAdmin.
+- Added Change password to My profile.
+- Fixed changes to the first admin account being undone, and duplicate emails locking people out.
+
+Records and figures
+- Site names are unique across organizations, and saves cannot touch another organization or site.
+- Fixed price changes made before the first reading, leftover customers and transfer accounts on transactions, lost rent due dates, and closed shifts whose sales split could still be edited.
+- Stock checks count fuel receipts. Inactive tanks no longer block closing a shift.
+- Dates follow Pakistan time after midnight. Fixed sample dates from November 2026 are gone.
+- Unreadable saved data is kept. A full browser store shows an error instead of losing the save.
+- CSV exports cannot run as spreadsheet formulas.
+
+Screens and code
+- Forms keep typed text when a message or theme change redraws the page. Dialogs close with Escape and return focus.
+- Fixed figures running outside their cards on phones, missing fuels in the admin chart and wrong site counts. Reworded labels and messages.
+- Split the main screen file into smaller files under `src/components` and `src/lib/api`. Removed unused login styles.
+- Added error and not-found pages, and security headers. The app starts without Supabase settings.
+- Existing saved records and past rates are not converted or reset. All role limits still run only in the browser.
+
+## 2026-12-22 — Operation Manager dialog crash
+- Fixed a crash when an Operation Manager opened Record reading, Review & close shift, or any other dialog for an existing record. The manager view now includes the manager's own organization, which those dialogs look up.
+- Managers still see only their own organization and site. Calculations, stored records and permissions are unchanged.
+
 ## 2025-01-11 — Next.js fullstack refactor
 - Refactored project structure to follow Next.js fullstack best practices: enabled TypeScript strict mode, reorganized folders per nextjs-fullstack.md, added Redux Toolkit store infrastructure, fixed React key warnings.
 - No behavior changes; all existing functionality preserved.

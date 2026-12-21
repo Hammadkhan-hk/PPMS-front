@@ -1,4 +1,5 @@
 import type { Row } from './model';
+import { canManageUser } from './permissions';
 
 export const defaultOrganizationId = 'ORG-HASCOL10';
 export const superAdminEmail = 'superadmin@ppms.com';
@@ -136,25 +137,10 @@ export function migrateOrganizations(workspace: Row): Row {
 }
 
 export function resolveSessionUser(workspace: Row, sessionId: string): Row | null {
-  if (!sessionId || sessionId === 'signed-out') return null;
-
-  const profile = workspace.profile || {};
-  if (sessionId === 'admin' || sessionId === profile.id) {
-    const account = (workspace.users || []).find((user: Row) => user.id === profile.id || user.email?.toLowerCase() === profile.email?.toLowerCase());
-    const resolved = {
-      ...profile,
-      ...account,
-      id: profile.id || 'U-ADMIN',
-      role: profile.role === 'SuperAdmin' ? 'SuperAdmin' : 'Portal Admin',
-      organizationId: profile.role === 'SuperAdmin' ? null : (account?.organizationId || profile.organizationId || defaultOrganizationId),
-      status: account?.status || profile.status || 'Active',
-    };
-    const organization = resolved.role === 'SuperAdmin' ? { status: 'Active' } : (workspace.organizations || []).find((item: Row) => item.id === resolved.organizationId);
-    return resolved.status === 'Active' && organization?.status === 'Active' ? resolved : null;
-  }
-
-  const user = (workspace.users || []).find((account: Row) => account.id === sessionId);
-  if (!user || user.status !== 'Active') return null;
+  // Tabs left open from older versions stored the first account's session as "admin".
+  const id = sessionId === 'admin' ? workspace.profile?.id : sessionId;
+  const user = (workspace.users || []).find((account: Row) => account.id === id);
+  if (!user || (user.status || 'Active') !== 'Active') return null;
   if (user.role === 'SuperAdmin') return user;
 
   const organization = (workspace.organizations || []).find((item: Row) => item.id === user.organizationId);
@@ -199,16 +185,12 @@ export function mergeOrganizationView(workspace: Row, next: Row, organizationId:
       : [],
   );
 
-  if (globalAdmin) {
-    merged.organizations = [...(next.organizations || [])];
-    merged.users = [...(next.users || [])];
-  } else {
-    const otherOrganizations = (workspace.users || []).filter((user: Row) => user.organizationId !== organizationId);
-    const organizationUsers = (next.users || []).filter((user: Row) => user.organizationId === organizationId);
-    merged.users = [...organizationUsers, ...otherOrganizations];
-  }
+  if (globalAdmin) merged.organizations = [...(next.organizations || [])];
+  merged.users = mergeUsers(workspace.users || [], next, { id: next.profile?.id, role: globalAdmin ? 'SuperAdmin' : 'Portal Admin' });
 
   organizationCollections.forEach((collection) => {
+    // Only the SuperAdmin changes sites.
+    if (collection === 'settings' && !globalAdmin) return;
     const unrelated = (workspace[collection] || []).filter((record: Row) => record.organizationId !== organizationId);
     const selected = (next[collection] || []).filter((record: Row) =>
       record.organizationId === organizationId
@@ -233,37 +215,33 @@ export function mergeOrganizationView(workspace: Row, next: Row, organizationId:
     .filter(([shiftId]) => nextShiftIds.has(shiftId));
   merged.allocations = Object.fromEntries([...allocations, ...selectedAllocations]);
 
-  if (next.profile?.id === workspace.profile?.id) {
-    // Preserve SuperAdmin role and organizationId when merging
-    if (workspace.profile?.role === 'SuperAdmin') {
-      merged.profile = { ...workspace.profile, ...next.profile, role: 'SuperAdmin', organizationId: null };
-    } else {
-      merged.profile = { ...workspace.profile, ...next.profile };
-    }
-  } else if (next.profile?.id) {
-    merged.users = merged.users.map((user: Row) => {
-      if (user.id === next.profile.id) {
-        // Preserve SuperAdmin when updating users
-        if (user.role === 'SuperAdmin') {
-          return { ...user, ...next.profile, role: 'SuperAdmin', organizationId: null };
-        }
-        return { ...user, ...next.profile };
-      }
-      return user;
-    });
-  }
-  if (merged.profile?.id) {
-    merged.users = merged.users.map((user: Row) => {
-      if (user.id === merged.profile.id) {
-        // Preserve SuperAdmin when syncing profile to users
-        if (merged.profile.role === 'SuperAdmin') {
-          return { ...user, ...merged.profile, role: 'SuperAdmin', organizationId: null };
-        }
-        return { ...user, ...merged.profile };
-      }
-      return user;
-    });
-  }
+  return syncProfile(merged);
+}
 
-  return merged;
+/** workspace.profile is the first account from older versions. The users list is the record that counts. */
+export function syncProfile(workspace: Row): Row {
+  const user = workspace.users.find((account: Row) => account.id === workspace.profile?.id);
+  return user ? { ...workspace, profile: { ...workspace.profile, ...user } } : workspace;
+}
+
+/**
+ * Everyone can edit their own contact details and password. The SuperAdmin adds and edits other accounts.
+ * A Portal Admin can only change the password and status of managers in their organization.
+ * Nobody can change a role, move an account to another organization, or create a SuperAdmin.
+ */
+export function mergeUsers(current: Row[], next: Row, actor?: Row): Row[] {
+  const superAdmin = actor?.role === 'SuperAdmin';
+  const editor = { ...current.find((user) => user.id === actor?.id), role: actor?.role };
+  const edits = new Map<string, Row>((next.users || []).map((user: Row) => [user.id, user]));
+  const known = new Set(current.map((user) => user.id));
+  const added = superAdmin ? (next.users || []).filter((user: Row) => !known.has(user.id) && user.role !== 'SuperAdmin') : [];
+
+  const updated = current.map((user) => {
+    const edit = edits.get(user.id);
+    if (!edit) return user;
+    if (user.id === actor?.id) return { ...user, name: edit.name, email: edit.email, phone: edit.phone, credential: edit.credential };
+    if (!canManageUser(editor, user)) return user;
+    return superAdmin ? { ...user, ...edit, role: user.role, organizationId: user.organizationId } : { ...user, credential: edit.credential, status: edit.status };
+  });
+  return [...added, ...updated];
 }

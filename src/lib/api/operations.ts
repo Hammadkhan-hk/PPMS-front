@@ -1,7 +1,6 @@
 import {siteStock} from './manager';
-import { Row, liters, revenue } from './model';
+import { liters, type Row } from './model';
 
-export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive Lubricants'];
 export function fuelKind(product: Row) {
   if (product.category === 'Lubricant') return 'Receive Lubricants';
   return /diesel|\b(hsd|lsd|ldo)\b/i.test(product.name + ' ' + product.code) ? 'Receive Diesel' : 'Receive Petrol';
@@ -14,23 +13,19 @@ export function lastOperatingDay(shifts: Row[], site: string) {
   const date = closed.reduce((latest, s) => s.date > latest ? s.date : latest, '');
   return {date, ids: new Set(closed.filter(s => s.date === date).map(s => s.id))};
 }
-export function lastSales(db: Row, site: string) {
-  const latest = new Map<string, Row>();
-  for (const s of db.shifts.filter((s: Row) => s.status === 'Closed' && (site === 'All Sites' || s.site === site)).sort(shiftOrder)) {
-    if (!latest.has(s.site)) latest.set(s.site, s);
-  }
-  const shifts = [...latest.values()];
-  const ids = new Set(shifts.map(s => s.id));
-  return {shifts, total: salesForShifts(db, ids)};
-}
-export function salesForShifts(db: Row, ids: Set<string>) {
-  const sum = (records: Row[], value: (r: Row) => number) => records.reduce((n, r) => n + (ids.has(r.shift) && r.status !== 'Void' ? value(r) : 0), 0);
-  return sum(db.meters, revenue) + sum(db.sales, r => r.qty * r.rate) + sum(db.nfr, r => r.amount);
-}
 export function receivedLitres(db: Row, tank: string, shift?: string) {
   return [...db.transactions.filter((r: Row) => r.type === 'Fuel Stock Receipt'), ...(db.receipts || [])]
     .filter(r => r.tank === tank && r.shift === shift && r.status !== 'Void')
     .reduce((sum, r) => sum + Number(r.qty), 0);
+}
+/** Opening stock, receipts, sales and the measured dip for the tank's open (or latest) shift. */
+export function tankLevels(db: Row, tank: Row) {
+  const shift = db.shifts.find((s: Row) => s.site === tank.site && s.status === 'Open') || db.shifts.find((s: Row) => s.site === tank.site);
+  const sold = db.meters.filter((m: Row) => m.shift === shift?.id && m.tank === tank.id).reduce((n: number, r: Row) => n + liters(r), 0);
+  const receipts = receivedLitres(db, tank.id, shift?.id);
+  const expected = Number(tank.opening) + receipts - sold;
+  const physical: number | undefined = shift?.dips?.[tank.id];
+  return { shift, sold, receipts, expected, physical, variance: physical == null ? null : physical - expected };
 }
 export function fuelReceiptAmounts(productQty: number, requiredDip: number, actualDip: number, orderQty: number) {
   if (![productQty,requiredDip,actualDip,orderQty].every(Number.isFinite) || productQty<=0 || requiredDip<=0 || actualDip<0 || orderQty<=0) {
@@ -55,12 +50,11 @@ export function postReceipt(db: Row, entry: Row) {
   const shift = db.shifts.find((s: Row) => s.site === entry.site && s.status === 'Open');
   if (!shift) throw Error('Open a shift for this site before receiving stock.');
   const pack = entry.kind === 'Receive Lubricants';
-  const tank = db.tanks.find((t: Row) => t.site === entry.site && t.id === entry.tank && t.product === product.id);
+  const tank = db.tanks.find((t: Row) => t.site === entry.site && t.id === entry.tank && t.product === product.id && t.status !== 'Inactive');
   if (pack && !Number.isSafeInteger(entry.qty)) throw Error('Enter a whole number of packs.');
   if (!pack) {
     if (!tank) throw Error('Choose a matching destination tank.');
-    const sold = db.meters.filter((m: Row) => m.shift === shift.id && m.tank === tank.id).reduce((n: number, r: Row) => n + liters(r), 0);
-    if (Number(tank.opening) + receivedLitres(db, tank.id, shift.id) - sold + entry.qty > tank.capacity) throw Error('The quantity exceeds the available tank capacity.');
+    if (tankLevels(db, tank).expected + entry.qty > tank.capacity) throw Error('The quantity exceeds the available tank capacity.');
   }
   const next = structuredClone(db);
   next.receipts ??= [];

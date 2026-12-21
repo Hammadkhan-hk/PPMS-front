@@ -3,7 +3,10 @@
 import { useEffect, useState } from 'react';
 import { managerView, mergeManager } from '@/lib/api/manager';
 import { loadWorkspace, seed, storageKey, type Row } from '@/lib/api/model';
+import { isManager, isSuperAdmin } from '@/lib/api/permissions';
 import { mergeOrganizationView, organizationView, resolveSessionUser } from '@/lib/api/roles';
+
+const sessionKey = 'ppms-session';
 
 export function usePPMSViewModel() {
   const [workspace, setWorkspace] = useState<Row>(() => {
@@ -13,7 +16,7 @@ export function usePPMSViewModel() {
       return seed();
     }
   });
-  const [session, setSession] = useState(() => sessionStorage.getItem('ppms-session') ?? 'signed-out');
+  const [session, setSession] = useState(() => sessionStorage.getItem(sessionKey) ?? '');
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   );
@@ -28,39 +31,50 @@ export function usePPMSViewModel() {
   }, [theme]);
 
   useEffect(() => {
+    // Keeps two open tabs on the same records, so one cannot overwrite the other's work.
     function syncWorkspace(event: StorageEvent) {
-      if (event.key === storageKey && event.newValue) setWorkspace(JSON.parse(event.newValue));
+      if (event.key !== storageKey || !event.newValue) return;
+      try {
+        setWorkspace(JSON.parse(event.newValue));
+      } catch {}
     }
     window.addEventListener('storage', syncWorkspace);
     return () => window.removeEventListener('storage', syncWorkspace);
   }, []);
 
   function changeSession(id: string) {
-    sessionStorage.setItem('ppms-session', id);
+    if (id) sessionStorage.setItem(sessionKey, id);
+    else sessionStorage.removeItem(sessionKey);
     setSession(id);
   }
 
-  function saveWorkspace(next: Row, action: string, account?: Row | null, actorName?: string) {
-    const organizationId = next.activeOrganizationId || account?.organizationId;
-    const updated = account?.role === 'Operation Manager'
-      ? mergeManager(workspace, next, account)
-      : account && ['Portal Admin', 'SuperAdmin'].includes(account.role)
-        ? mergeOrganizationView(workspace, next, organizationId, account.role === 'SuperAdmin')
-        : { ...next };
-    updated.audit = [{ id: Date.now(), action, site: account?.site, organizationId, at: new Date().toLocaleString(), by: actorName || account?.name }, ...workspace.audit];
+  /** Stores the change first, so the screen never shows something that was not saved. */
+  function store(updated: Row) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {
+      throw Error('This browser is out of storage space, so nothing was saved. Free some space and try again.');
+    }
     setWorkspace(updated);
-    localStorage.setItem(storageKey, JSON.stringify(updated));
   }
 
-  function viewForManager(manager: Row | undefined) {
-    return manager ? managerView(workspace, manager) : workspace;
+  function saveWorkspace(next: Row, action: string, account: Row) {
+    const organizationId = next.activeOrganizationId || account.organizationId;
+    const updated = isManager(account)
+      ? mergeManager(workspace, next, account)
+      : mergeOrganizationView(workspace, next, organizationId, isSuperAdmin(account));
+    const entry = { id: crypto.randomUUID(), action, site: account.site, organizationId, at: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }), by: account.name };
+    store({ ...updated, audit: [entry, ...workspace.audit] });
   }
 
-  function viewForUser(user: Row | null, organizationId?: string) {
-    if (!user) return workspace;
-    if (user.role === 'Operation Manager') return managerView(workspace, user);
-    return organizationView(workspace, organizationId || user.organizationId, user);
+  /** First run only: saves the SuperAdmin's own password. */
+  function savePassword(userId: string, credential: Row) {
+    store({ ...workspace, users: workspace.users.map((user: Row) => (user.id === userId ? { ...user, credential } : user)) });
   }
 
-  return { workspace, setWorkspace, session, changeSession, theme, setTheme, saveWorkspace, viewForManager, viewForUser, resolveUser: (id = session) => resolveSessionUser(workspace, id) };
+  function viewForUser(user: Row, organizationId?: string) {
+    return isManager(user) ? managerView(workspace, user) : organizationView(workspace, organizationId || user.organizationId, user);
+  }
+
+  return { workspace, account: resolveSessionUser(workspace, session), changeSession, theme, setTheme, saveWorkspace, savePassword, viewForUser };
 }

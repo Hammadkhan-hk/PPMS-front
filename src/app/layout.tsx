@@ -6,7 +6,7 @@ import '@/login.css';
 
 export const metadata: Metadata = {
   title: 'PPMS | Petrol Pump Management System',
-  description: 'PPMS brings your fuel stations, sales, inventory and finances into one clear workspace.',
+  description: 'Meter readings, tank stock, cash and credit for petrol pumps.',
   icons: { icon: '/brand/favicon.svg' },
 };
 
@@ -19,9 +19,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <meta name="theme-color" content="#F5F6EF" />
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
-      <StoreProvider>
-        <body>{children}</body>
-      </StoreProvider>
+      <body>
+        <StoreProvider>{children}</StoreProvider>
+      </body>
     </html>
   );
 }

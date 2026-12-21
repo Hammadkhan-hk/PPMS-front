@@ -1,0 +1,35 @@
+import type { Row } from './model';
+
+export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive Lubricants'];
+
+/** The rules in docs/ROLE_ACCESS.md. Change that file first, then this one. */
+export const transactionTypes = ['Expense', 'Fuel Stock Receipt', 'Customer Payment', 'Customer Credit Fuel Sale', 'Supplier Payment', 'Fuel Collection', 'Transfer', 'Adjustment'];
+
+const superAdminOnly = {
+  pages: ['Organizations'],
+  forms: ['Organization', 'Site', 'User'],
+};
+const manager = {
+  pages: ['Dashboard', 'Tanks', 'Nozzle & Meter Readings', 'Cash and Credit Sales', 'Stock Reconciliation', 'Transactions', 'Shift History', ...receiptPages, 'Products & Pricing', 'Lubricant Sales', 'NFR Entry', 'Accounts', 'Customers', 'My Profile'],
+  forms: ['Open shift', 'Close shift', 'Reading', 'DIP', 'Tank', 'Nozzle', 'Transaction', 'Sale', 'NFR', 'Rent payment', 'Profile', 'Password'],
+  transactionTypes: ['Expense', 'Customer Payment', 'Customer Credit Fuel Sale'],
+};
+/** Screens a manager can open while their site has no open shift. */
+const withoutShift = ['Dashboard', 'Nozzle & Meter Readings', 'Tanks', 'Products & Pricing', 'My Profile'];
+
+export const isManager = (account?: Row | null) => account?.role === 'Operation Manager';
+export const isSuperAdmin = (account?: Row | null) => account?.role === 'SuperAdmin';
+
+export function canOpen(account: Row, page: string) {
+  return isManager(account) ? manager.pages.includes(page) : isSuperAdmin(account) || !superAdminOnly.pages.includes(page);
+}
+export function canUse(account: Row, form: string) {
+  return isManager(account) ? manager.forms.includes(form) : isSuperAdmin(account) || !superAdminOnly.forms.includes(form);
+}
+/** Whose password and status this account may change. Admins look after the managers in their own organization. */
+export function canManageUser(account: Row, user: Row) {
+  if (isSuperAdmin(account)) return !isSuperAdmin(user);
+  return account.role === 'Portal Admin' && isManager(user) && !!user.organizationId && user.organizationId === account.organizationId;
+}
+export const needsShift = (account: Row, page: string) => isManager(account) && !withoutShift.includes(page);
+export const allowedTransactionTypes = (account: Row) => isManager(account) ? manager.transactionTypes : transactionTypes;

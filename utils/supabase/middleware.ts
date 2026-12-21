@@ -1,9 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSupabaseConfig } from './config';
+import { supabaseEnv } from '@/config/env';
 
 export async function updateSession(request: NextRequest) {
-  const { url, publishableKey } = getSupabaseConfig();
+  const { url, publishableKey } = supabaseEnv;
+  // Sign-in does not use Supabase yet, so the app must still open when it is not configured.
+  if (!url || !publishableKey) return NextResponse.next({ request });
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {
@@ -24,6 +27,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getClaims();
+  try {
+    await supabase.auth.getClaims();
+  } catch (error) {
+    console.error('Supabase session refresh failed.', error);
+  }
   return supabaseResponse;
 }

@@ -278,7 +278,9 @@ const workspaceForSiteCreation = {
 const adminAlphaView = organizationView(workspaceForSiteCreation, 'ORG-ALPHA', workspaceForSiteCreation.users[0]);
 const updatedViewWithNewSite = structuredClone(adminAlphaView);
 updatedViewWithNewSite.settings.push({ id: 'SITE-NEW', site: 'new-site', name: 'New Site', organizationId: 'ORG-ALPHA' });
-const mergedWithNewSite = mergeOrganizationView(workspaceForSiteCreation, updatedViewWithNewSite, 'ORG-ALPHA', false);
+// Only the SuperAdmin adds sites (docs/ROLE_ACCESS.md), so an admin's save must not create one.
+assert.equal(mergeOrganizationView(workspaceForSiteCreation, updatedViewWithNewSite, 'ORG-ALPHA', false).settings.length, 0);
+const mergedWithNewSite = mergeOrganizationView(workspaceForSiteCreation, updatedViewWithNewSite, 'ORG-ALPHA', true);
 const createdSite = mergedWithNewSite.settings.find((site) => site.id === 'SITE-NEW');
 assert.ok(createdSite);
 assert.equal(createdSite.organizationId, 'ORG-ALPHA');
@@ -326,6 +328,9 @@ const managerXView = managerView(workspaceForManagerFilter, managerX);
 assert.equal(managerXView.products.length, 1);
 assert.equal(managerXView.products[0].id, 'PRODUCT-X');
 assert.ok(!managerXView.products.some((p) => p.id === 'PRODUCT-Y'));
+// Dialogs look up the organization of the record being edited, so the view must always carry the list.
+assert.deepEqual(managerXView.organizations.map((organization) => organization.id), ['ORG-X']);
+assert.deepEqual(mergeManager(workspaceForManagerFilter, managerXView, managerX).organizations, workspaceForManagerFilter.organizations);
 console.log('✓ Manager view filters products to manager organization only');
 
 // Test: Cross-org isolation in organizationView

@@ -1,11 +1,16 @@
 # PPMS data model
 
-Revision: 2026-12-09. Current implementation uses Row (Record<string, any>) and localStorage key ppms-hascol10-v1. Session selection uses sessionStorage. Next.js App Router provides routing; src/model.ts and adjacent domain modules hold browser data and calculations, src/viewmodels/usePPMSViewModel.ts owns workspace/session/theme state and persistence, and src/views plus app/ hold presentation and routing. Supabase browser/server client helpers and cookie-session refresh middleware are configured, but the app does not yet use Supabase for sign-in, data access, authorization or persistence. No business entity or relationship changed. This document maps existing structures to a proposed relational design; no SQL migration is installed.
+Revision: 2026-12-22. Current implementation uses Row (Record<string, any>) and localStorage key ppms-hascol10-v1. Session selection uses sessionStorage. Next.js App Router provides routing; src/lib/api/ holds browser data, calculations, form rules and role rules, usePPMSViewModel.ts owns workspace/session/theme state and persistence, and src/components plus src/app hold presentation and routing. Supabase browser/server client helpers and cookie-session refresh middleware are configured, but the app does not yet use Supabase for sign-in, data access, authorization or persistence. No business entity or relationship changed. This document maps existing structures to a proposed relational design; no SQL migration is installed.
 
 ## Entity mapping
 The implemented demo workspace adds an organizations collection, organization IDs on sites and organization-owned operational records, and normalized users with role, organization scope and optional manager site assignment. Existing `ppms-hascol10-v1` records migrate additively; missing ownership derives from the legacy site or the single seeded organization. This remains browser-local data, not authorization.
 
 **Note:** This is a **browser localStorage demo schema**, not a relational database. The current implementation stores data in `localStorage` with key `ppms-hascol10-v1`. All entity relationships and foreign key constraints described here represent the **proposed** relational model for future PostgreSQL migration, not currently enforced database relationships. Production migration to PostgreSQL with proper foreign key constraints, indexes, and relational integrity is future work.
+
+### Sign-in records (browser only)
+Each user or profile may have `credential`: { salt, iterations, hash }, a PBKDF2-SHA-256 hash of the password. New passwords use 600,000 iterations. Records saved before 2026-12-22 have no `iterations` and are read as 100,000. A record without a credential cannot sign in. Never migrate these to a production database.
+
+If the saved workspace cannot be read, its text is copied to `ppms-hascol10-v1-unreadable` and kept.
 
 ### Organizations entity (implemented in browser localStorage)
 The `organizations` collection contains:

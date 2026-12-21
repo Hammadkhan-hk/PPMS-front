@@ -1,23 +1,24 @@
 # PPMS — Software Requirements Specification
 
-Revision: 2026-12-08. Baseline: v23 plus unified dashboard filters, refined meter table and Next.js/MVVM framework migration.
+Revision: 2026-12-22. Baseline: v23 plus unified dashboard filters, refined meter table, Next.js/MVVM framework migration and the agreed role split.
 Owner: PPMS product owner. This file records implemented behavior; proposed backend work is explicitly marked. Update it alongside feature changes. See DATA_MODEL.md and CHANGELOG.md.
 
 ## Purpose and scope
 Petrol Pump Management System supports station operations, metered fuel sales, packaged lubricant sales, non-fuel revenue, stock receipts, customer credit and cash/bank records. Next.js App Router, React 19/TypeScript, Recharts, lucide icons and theme CSS implement the current browser-local prototype using Model, ViewModel and View layers. Currency PKR; fuel in litres, dips in mm, lubricants in packs. PPMS branding, responsive navigation and light/dark themes are retained.
 
 ## Roles and access
-- SuperAdmin: manages organizations and Portal Admin accounts globally. For operational pages, the SuperAdmin selects one active organization at a time. Ordinary account forms never offer SuperAdmin creation; the demo seeds one SuperAdmin account.
-- Portal Admin: organization-scoped access to sites, Operation Managers, products/pricing, tanks, nozzles, receipts and operational/financial screens. Cannot read or mutate another organization's demo records.
-- Operation Manager: assigned site only; Dashboard, Nozzle & Meter Readings, Cash and Credit Sales, Stock Reconciliation, Transactions, Shift History, Lubricant Sales, NFR Entry, Accounts and Customers. The shared product catalog is visible; manager management and receiving pages are absent.
-- Manager dashboard and nozzle screen remain accessible without an open shift. Other manager screens require an open site shift.
+[ROLE_ACCESS.md](ROLE_ACCESS.md) is the source of truth for roles. The app applies it from `src/lib/api/permissions.ts`, and checks it again when a form is submitted and when data is saved.
+- SuperAdmin: everything in every organization, one active organization at a time. The only role that adds or changes organizations, sites and users. Account forms never offer SuperAdmin creation.
+- Portal Admin: everything inside their own organization, except that users and sites are view only and there is no Organizations page. For managers in their organization they can also set a new password and turn the account off or on.
+- Operation Manager: assigned site only. Sets up tanks and nozzles, receives fuel and lubricants, runs shifts and adds daily entries. Prices and accounts are view only.
+- Dashboard, Nozzle & Meter Readings, Tanks, Products & Pricing and My profile open for a manager without an open shift. Other manager screens require one.
 - Current login/session and site restrictions run in the browser. They are not server-enforced authorization. Production auth and row-level security are future requirements.
 
 ## SuperAdmin acceptance checks
 All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
 
-1. ✓ **Implemented:** The seeded SuperAdmin signs in, manages organizations and Portal Admin accounts globally, and selects one active organization for operational pages. The organization management UI includes create, edit, and deactivate organization functionality. Users can be created with role-scoped permissions (SuperAdmin creates Portal Admin, Portal Admin creates Operation Manager).
-2. ✓ **Implemented:** SuperAdmin and organization Portal Admin workflows create organization-scoped sites and Operation Manager accounts assigned to those sites. Dynamic site handling is complete: operational screens use organization-scoped site lists based on the active organization context.
+1. ✓ **Implemented:** The seeded SuperAdmin signs in, manages organizations and Portal Admin accounts globally, and selects one active organization for operational pages. The organization management UI includes create, edit, and deactivate organization functionality. Only the SuperAdmin creates Portal Admin and Operation Manager accounts.
+2. ✓ **Implemented:** The SuperAdmin creates organization-scoped sites and the Operation Manager accounts assigned to them. Portal Admins can view both, and can only change a manager's password and status (changed 2026-12-22). Dynamic site handling is complete: operational screens use organization-scoped site lists based on the active organization context.
 3. ✓ **Implemented:** Inactive users and organizations cannot sign in or operate; legacy records migrate without loss and retain historical rates. The additive migration preserves the existing `ppms-hascol10-v1` localStorage key and all historical data.
 4. ✓ **Implemented:** Organization saves merge only the selected organization's operational records and preserve unrelated organizations' records. Data isolation is enforced through client-side organization filtering.
 5. ✓ **Implemented:** Portal Admin and manager restrictions remain browser-local demo checks, not production authorization. All role-based restrictions are **demo-only client-side checks**; they do not constitute production authorization, security, or access control. Production authorization requires Supabase Auth, row-level security (RLS), and server-side validation, which are explicitly future work (see Future work section below).
@@ -28,11 +29,11 @@ All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
 | ID | Area | Current behavior |
 | --- | --- | --- |
 | PLAT-01 | Application architecture | Next.js App Router hosts the application. Existing browser-local records and session restrictions remain client-side; no server authorization or storage migration is implied. Domain models/calculations, workspace ViewModel state and presentation Views have separate module boundaries. |
-| AUTH-01 | Authentication | Demo login, recovery/reset UI, profile editing, logout in navigation including mobile. No production email delivery service. |
-| AUTH-02 | Supabase session scaffolding | Supabase browser/server clients and request middleware are configured for cookie-backed session refresh. Existing demo login remains active; no Supabase sign-in, data query, server authorization or database migration is implemented. |
-| SITE-01 | Sites/managers | Admin manages site settings and operation manager accounts/assignments/status. Current seeded site hascol10 and manager Nazar Khan. |
+| AUTH-01 | Authentication | Browser-only email and password sign-in. The first run asks for the SuperAdmin password. The SuperAdmin sets passwords for other users, Portal Admins for managers in their organization, and everyone changes their own from My profile (8 characters or more). An account without a saved password cannot sign in. There is no reset by email. |
+| AUTH-02 | Supabase session scaffolding | Supabase browser/server clients and request middleware are configured for cookie-backed session refresh. Without these settings the app still runs and skips the refresh. Existing browser login remains active; no Supabase sign-in, data query, server authorization or database migration is implemented. |
+| SITE-01 | Sites/managers | SuperAdmin manages sites, manager accounts, assignments and status. Portal Admins view them, and can set a manager's password or turn a manager off or on. Site names are unique across organizations. |
 | CAT-01 | Products | Fuel and packaged lubricants maintained separately; price history retained. Fuel price changes split readings into rate periods, preserving historical rates. |
-| TANK-01 | Tanks | Tank create, view, edit and status controls using right-side drawers; nozzle links to a tank/product/site. |
+| TANK-01 | Tanks | Admins and managers (own site) create, view, edit, turn off and delete tanks. A tank with a nozzle or past records cannot be deleted. A tank can be turned off only after its nozzles are turned off, and then takes no deliveries and needs no dip. Each nozzle links to a tank, product and site. |
 | SHIFT-01 | Shift lifecycle | One open shift per site; explicit operating date independent of close timestamp. Closing checks nozzle final readings and physical tank dips. Reopen latest shift requires a reason and no other open shift. |
 | METER-01 | Meter readings | Record closing/testing per nozzle and rate period; carry forward readings across shifts. Net litres = closing − opening − testing; revenue = net litres × recorded rate. |
 | CASH-01 | Cash/credit | Per-product and shift litres summary: gross, credit, QR/card, own use/testing and residual cash. Inputs cannot produce negative cash. Testing initializes own use. |
@@ -40,9 +41,9 @@ All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
 | LUBE-01 | Lubricants | Pack-based sales, cash/account or customer credit; site stock and sale rate retained. No nozzle required. |
 | NFR-01 | NFR | Admin facility setup (e.g. car wash, ATM, mart); site revenue entries track amount, received, due and account. |
 | STOCK-01 | Stock | Reconcile physical tank dips against opening stock + receipts − net metered sales for shift. |
-| RECV-01 | Receiving | Separate Petrol, Diesel and Lubricants pages. Fuel: date, vehicle, order/invoice, product quantity, arrival/dip times, required/actual dip, difference, received, order quantity and shortage/excess. Supplier/delivery reference optional for fuel; required for lubricant receipts. |
+| RECV-01 | Receiving | Available to admins, and to managers for their own site. Separate Petrol, Diesel and Lubricants pages. Fuel: date, vehicle, order/invoice, product quantity, arrival/dip times, required/actual dip, difference, received, order quantity and shortage/excess. Supplier/delivery reference optional for fuel; required for lubricant receipts. |
 | FIN-01 | Finance | Transactions, accounts/ledgers, customers/vehicles and receivables. Voiding preserves records and requires open related shift. Account balances derive from posted transactions, lubricant sales and NFR receipts. Meter revenue is not automatically a cash collection transaction. |
-| HIST-01 | History | Shift reports, audit entries, price history and source/version history. These are not a general database rollback system. |
+| HIST-01 | History | Change History page for SuperAdmin and Portal Admin (own organization). Shift reports, audit entries, price history and source/version history. These are not a general database rollback system. |
 | DASH-01 | Admin dashboard | Site and period analytics, fuel graph, revenue breakdown, balances, receivables, station overview and recent transactions. Sales card, fuel volume, charts, station performance, transactions and expenses use the selected period. Cash/bank balances and receivables are cumulative positions through the end date, explicitly labelled As of. Live shift action buttons remain operational controls. Period expenses replace the live-stock attention widget. |
 | DASH-02 | Manager dashboard | Minimal cards and graphs, assigned site only, shift open/close action. Last day is the default; all analytics follow the top range selection. Balances/receivables are cumulative through the end date. |
 | DASH-03 | Meter report | Both dashboards use a single top period filter for meter and expense tables: Last day sales, Last 7 days, This month or inclusive custom dates. No separate Period selector in the report. Manager defaults to last day; manager cards/graphs follow the selected period. Last day includes closed shift IDs only. Admin honors selected site; manager only assigned site. |
@@ -60,6 +61,13 @@ All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
 - Customer outstanding = opening + credit sales − payments (including credit lubricant sales).
 - Report date comes from linked shift.date; fallback businessDate/date supports legacy records. Shift close timestamp never decides sales day.
 - Reports format two decimal places; calculations retain existing JS numeric precision. Exact decimal storage and rounding policy required for production.
+
+## Acceptance checks for role access (2026-12-22)
+1. Each role's menu, buttons and forms match ROLE_ACCESS.md. `tests/forms.mjs` and `tests/roles.mjs` cover the form and save rules.
+2. A Portal Admin cannot add a user, edit a user's details or change a site, and can set a password or status only for managers in their own organization. A manager cannot change a price, reopen a shift or void an entry, even if the form is submitted directly.
+3. Saving as one organization or site never changes another's records. Site names and sign-in emails are unique across all organizations.
+4. The first run asks for the SuperAdmin password. No account accepts a built-in password.
+5. Unreadable saved data is copied to `ppms-hascol10-v1-unreadable` before anything is written.
 
 ## Data and quality requirements
 Preserve existing browser data on upgrades. One-time sample fixtures are tagged SAMPLE- and guarded by sampleDataVersion; never duplicate on reload. An additive demoWeekVersion=1 fixture adds eight business dates (previous seven days plus today at first load), varied petrol/diesel meter readings and expenses. Dedicated inactive demo history nozzles/tanks avoid adding live shift requirements. Existing records are preserved; fixture dates do not move on later reloads. Accessible labels, theme contrast, responsive horizontal table scrolling and readable 16px report values/14px headers. No unrelated screen redesign.

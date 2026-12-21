@@ -294,7 +294,7 @@ input[type=radio] {
 @media(max-width:600px) {
     :root {
         --text-title: 1.75rem;
-        --text-metric: 1.75rem
+        --text-metric: 1.25rem
     }
 
     .date-display {

@@ -1,6 +1,7 @@
+import { supabaseEnv } from '@/config/env';
+
 export function getSupabaseConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const { url, publishableKey } = supabaseEnv;
 
   if (!url || !publishableKey) {
     throw new Error('Supabase URL and publishable key must be configured.');
