@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import { ChartNoAxesCombined, Check, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
 import { StationArt } from './StationArt';
 
 type Props = {
@@ -54,7 +54,26 @@ export function LoginScreen({ theme, themeSwitch, onSignIn, onChoosePassword, on
           <h2>Petrol pump management</h2>
           <p>Meter readings, tank stock, cash and credit for every station you run.</p>
         </div>
-        <div className="login-art" aria-hidden="true"><StationArt /></div>
+        <div className="login-art" aria-hidden="true">
+          <StationArt />
+          <div className="login-float login-float-sales">
+            <span className="login-mini-icon"><ChartNoAxesCombined size={20} /></span>
+            <div>
+              <small>Business overview</small>
+              <strong>Clarity in every shift.</strong>
+            </div>
+            <svg viewBox="0 0 70 30" width="70" height="30">
+              <path d="M2 26 16 18 27 21 40 10 50 14 68 2" fill="none" stroke="#a6f2cb" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <div className="login-float login-float-check">
+            <span className="login-mini-icon"><Check size={18} /></span>
+            <div>
+              <strong>Everything connected</strong>
+              <small>People. Pumps. Performance.</small>
+            </div>
+          </div>
+        </div>
       </section>
       <section className="login-form-side">
         <div className="login-theme">{themeSwitch}</div>

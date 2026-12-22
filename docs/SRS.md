@@ -92,7 +92,7 @@ The app has no sample records. Accessible labels, theme contrast, responsive hor
 Tested backup and restore, load testing, and paging for sites with several years of records.
 
 ## Small animations (2026-12-22)
-Motion only answers something the person does or shows a changed figure, lasts under 1.5 seconds unless something is loading or pointed at, and stays off when the device asks for reduced motion. Rolling dashboard figures always end on the exact amount and do not move the layout. Rules are in src/motion.css. Data model unchanged.
+The sign-in picture and its two floating banners move in a loop (2026-12-23). All other motion only answers something the person does or shows a changed figure, lasts under 1.5 seconds unless something is loading or pointed at, and stays off when the device asks for reduced motion. Rolling dashboard figures always end on the exact amount and do not move the layout. Rules are in src/motion.css. Data model unchanged.
 
 ## Shared typography (2026-12-04)
 All screens, admin and manager, auth and right drawers use src/typography.css: body/table/input 16px; labels/buttons/navigation 14px; metadata 13px; section titles 20px; drawer titles 24px; page titles 32px (28px mobile). Values use rem and respect the browser base font. Both themes share sizes. Local screen sizing overrides are prohibited. See UI_UX_AUDIT.md for findings and verification limits. Data model unchanged.

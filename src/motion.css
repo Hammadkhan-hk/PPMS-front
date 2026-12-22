@@ -1,33 +1,18 @@
-/* Small movements that answer what the person does. Nothing here moves on its own for long,
+/* Small movements that answer what the person does. Only the sign-in picture moves on its own,
    and all of it stays still for people who ask their device for less motion. */
 
 /* Layout for the moving parts */
+/* Sign-in picture at rest: a car at the pump with the screens on. */
 .station-screen {
-  transition: fill .4s ease
+  fill: #a6f2cb
 }
 
 .station-fuel {
-  opacity: 0;
   stroke-dasharray: 7 11
 }
 
 .station-car {
-  transform: translate(20px, 283px);
-  opacity: 0
-}
-
-/* Sign-in: a car arrives with the email, the pumps wake with the password, fuel flows while signing in. */
-.login-page:has(#email:valid, #password:valid) .station-car {
-  transform: translate(150px, 322px);
-  opacity: 1
-}
-
-.login-page:has(#password:valid) .station-screen {
-  fill: #a6f2cb
-}
-
-.login-page:has(form[aria-busy="true"]) .station-fuel {
-  opacity: 1
+  transform: translate(150px, 322px)
 }
 
 /* Tank level: a surface that ripples */
@@ -58,16 +43,25 @@
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
+  /* Sign-in, in a loop: a car drives in, the screens light up, fuel flows, the car drives off. All three share one length. */
   .station-car {
-    transition: transform 1.3s cubic-bezier(.2, .7, .2, 1), opacity .35s ease
+    animation: car-visit 10s linear infinite
+  }
+
+  .station-screen {
+    animation: screen-wake 10s linear infinite
   }
 
   .station-fuel {
-    transition: opacity .2s ease
+    animation: fuel-flow .6s linear infinite, fuel-on 10s linear infinite
   }
 
-  .login-page:has(form[aria-busy="true"]) .station-fuel {
-    animation: fuel-flow .5s linear infinite
+  .login-float {
+    animation: banner-float 5s ease-in-out infinite alternate
+  }
+
+  .login-float-check {
+    animation-delay: -2.5s
   }
 
   .tank-level>div {
@@ -175,6 +169,73 @@
   .tank-dialog[open],
   .logout-dialog[open] {
     animation: dialog-open .18s ease-out
+  }
+}
+
+@keyframes car-visit {
+  0% {
+    transform: translate(20px, 283px);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(.2, .7, .2, 1)
+  }
+
+  4% {
+    opacity: 1
+  }
+
+  18%,
+  74% {
+    transform: translate(150px, 322px);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(.5, 0, .8, .5)
+  }
+
+  88% {
+    opacity: 1
+  }
+
+  92%,
+  to {
+    transform: translate(270px, 358px);
+    opacity: 0
+  }
+}
+
+@keyframes screen-wake {
+  0%,
+  20%,
+  76%,
+  to {
+    fill: #173d40
+  }
+
+  24%,
+  72% {
+    fill: #a6f2cb
+  }
+}
+
+@keyframes fuel-on {
+  0%,
+  25%,
+  71%,
+  to {
+    opacity: 0
+  }
+
+  28%,
+  68% {
+    opacity: 1
+  }
+}
+
+@keyframes banner-float {
+  from {
+    translate: 0 -5px
+  }
+
+  to {
+    translate: 0 5px
   }
 }
 

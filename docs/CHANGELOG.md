@@ -1,5 +1,9 @@
 # PPMS change history
 
+## 2026-12-23 — Sign-in page
+- The two floating banners are back beside the station picture. They were removed in the 2026-12-22 clean-up.
+- The station picture now plays in a loop: a car drives in, the pump screens light up, fuel flows and the car drives off. It no longer waits for typing. It stays still when the device asks for less motion.
+
 ## 2026-12-22 — Security and bug review
 Needs the database migration `20261222210314_review_fixes.sql`, applied before the app goes live.
 - When an administrator sets a new password, the person is signed out at once everywhere. Before, an open screen kept working for up to an hour.

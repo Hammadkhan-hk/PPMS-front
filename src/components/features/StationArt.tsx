@@ -1,4 +1,4 @@
-/** Drawing of a petrol station for the sign-in page. src/motion.css moves the car, screens and fuel as the form is filled in. */
+/** Drawing of a petrol station for the sign-in page. src/motion.css moves the car, screens and fuel in a loop. */
 export function StationArt() {
   return (
     <svg className="login-station" viewBox="0 0 640 390" fill="none" xmlns="http://www.w3.org/2000/svg">
