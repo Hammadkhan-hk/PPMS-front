@@ -236,7 +236,6 @@ export default function PPMSAppView() {
         </main>
         <footer>
           <span>© {today().slice(0, 4)} PPMS</span>
-          <span className="brand-files"><a href="/brand/PPMS-Brand-Guide.pdf" target="_blank" rel="noopener">Brand guide</a><a href="/brand/PPMS-Logo-Artwork.zip" download>Logo artwork</a></span>
           <span>Records are saved online</span>
         </footer>
       </div>

@@ -2620,16 +2620,6 @@ dialog.tank-form-drawer {
   width: 165px
 }
 
-.brand-files {
-  display: flex;
-  gap: 14px
-}
-
-.brand-files a {
-  color: var(--accent);
-  text-decoration: underline
-}
-
 
 .stat-value,
 td {
