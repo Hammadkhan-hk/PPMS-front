@@ -61,7 +61,7 @@ export function StockPage({ page }: { page: PageProps }) {
       const percent = Math.max(0, (expected / t.capacity) * 100);
       return <section className="panel tank-card" key={t.id}>
         <div className="panel-head"><div><h2>{t.name}</h2><p>{nameOf(db.products, t.product)} · {t.site}</p></div><Droplets size={22} /></div>
-        <div className="tank-level"><div style={{ height: Math.min(100, percent) + '%' }} /><strong>{percent.toFixed(1)}%<small>of {number(t.capacity)} L</small></strong></div>
+        <div className="tank-level"><div style={{ height: Math.min(100, percent) + '%' }}>{percent > 0 && <i className="tank-wave" />}</div><strong>{percent.toFixed(1)}%<small>of {number(t.capacity)} L</small></strong></div>
         <Details items={[['Opening stock', number(t.opening) + ' L'], ['Received', number(receipts) + ' L'], ['Sold', number(sold) + ' L'], ['Expected', number(expected) + ' L'],
           ['Measured dip', physical == null ? 'Not recorded' : number(physical) + ' L'], ['Gain or loss', variance == null ? '—' : number(variance) + ' L']]} />
         <button className="button full" disabled={shift?.status !== 'Open'} onClick={() => page.open('DIP', t)}><Plus size={16} />{shift?.status === 'Open' ? 'Record dip' : 'Open a shift to record a dip'}</button>

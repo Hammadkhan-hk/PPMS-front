@@ -3,6 +3,7 @@ import { StoreProvider } from '@/store/provider';
 import '@/style.css';
 import '@/typography.css';
 import '@/login.css';
+import '@/motion.css';
 
 export const metadata: Metadata = {
   title: 'PPMS | Petrol Pump Management System',

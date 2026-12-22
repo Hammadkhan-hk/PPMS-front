@@ -50,7 +50,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   const { kind, expenseShift } = dialog;
   const row: Row = dialog.row || {};
   const manager = isManager(account);
-  const [values, setValues] = useState<Row>(startEmpty.includes(kind) ? {} : row);
+  const [values, setValues] = useState<Row>(startEmpty.includes(kind) ? {} : kind === 'Product' ? { ...row, stock: undefined } : row);
   // Sent with the form, so pressing Save again after a dropped connection cannot add the same record twice.
   const [newId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -72,13 +72,13 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     });
   }
 
-  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string } = {}) {
+  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string; max?: string } = {}) {
     const numeric = type === 'number';
     return (
       <label className="field">
         {label}{options.optional && ' (optional)'}
         <input name={key} type={type} required={!options.optional} value={values[key] ?? initial} onChange={(e) => change(key, e.target.value)}
-          min={numeric ? 0 : undefined} step={numeric ? (options.whole ? 1 : 'any') : undefined}
+          min={numeric ? 0 : undefined} max={options.max} step={numeric ? (options.whole ? 1 : 'any') : undefined}
           minLength={type === 'password' && key !== 'current' ? 8 : undefined}
           autoComplete={type === 'password' ? (key === 'current' ? 'current-password' : 'new-password') : undefined} />
         {options.hint && <small className="helper">{options.hint}</small>}
@@ -216,9 +216,9 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', today().slice(0, 7))}
-        {field('Due date', 'due', 'date', today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{accountField()}{notes}</>;
+        {field('Due date', 'due', 'date', today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
       case 'Rent payment': return <><div className="form-summary">Still owed: {money(row.amount - row.received)}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
-      case 'Open shift': return <>{siteField()}{field('Shift date', 'businessDate', 'date', today())}<p className="helper">Opening meters and tank stock are carried over from the last closed shift.</p></>;
+      case 'Open shift': return <>{siteField()}{field('Shift date', 'businessDate', 'date', today(), { max: today() })}<p className="helper">Opening meters and tank stock are carried over from the last closed shift.</p></>;
       case 'Reopen': return <>{field('Reason for reopening', 'notes')}<p className="helper">Only the latest shift at a site can be reopened.</p></>;
       case 'Void': return <><p>{row.type} of {money(row.amount)}, reference {row.reference}. Voiding takes it out of every balance and report.</p>{field('Reason for voiding', 'notes')}</>;
       default: return null;

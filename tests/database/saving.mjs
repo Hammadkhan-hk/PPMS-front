@@ -218,6 +218,36 @@ await ok(SUPER, 'move manager', 'User', { row: M2, name: 'M2', phone: '', site: 
 w = await ws(SUPER, A); eq([w.organizations.length, w.organizationId, w.accounts.length], [2, A, 3], 'super admin opens an organization');
 eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organization');
 { const h = await as(ADMIN, 'select distinct organization_id o from audit_log'); eq(h.map((r) => r.o), [A], 'an admin sees only their own history'); }
+// Undoing things: a void, a repeated save or a wrong date cannot leave impossible figures behind ----------------------------
+{
+  const G = await ok(SUPER, 'third organization', 'Organization', { name: 'Gamma', siteName: 'West' }), BOSS = await person('boss', 'Portal Admin', G);
+  const at = { site: 'West' }, fuel = await ok(BOSS, 'fuel', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), oil = await ok(BOSS, 'oil', 'Product', { ...at, name: 'O', code: 'O', type: 'Lubricant', price: 10, stock: 10, stockWas: 0 });
+  const tank = await ok(BOSS, 'tank', 'Tank', { ...at, name: 'T', product: fuel, capacity: 10000, opening: 100 }), nozzle = await ok(BOSS, 'nozzle', 'Nozzle', { ...at, name: 'N', tank, opening: 0 });
+  const cash = await ok(BOSS, 'cash', 'Account', { ...at, name: 'C', type: 'Cash', opening: 0 }), cash2 = await ok(BOSS, 'second cash', 'Account', { ...at, name: 'C2', type: 'Cash', opening: 0 }), buyer = await ok(BOSS, 'buyer', 'Customer', { ...at, name: 'B', limit: 100000, terms: 1, opening: 0 });
+  await ok(BOSS, 'shift', 'Open shift', { ...at, businessDate: day(0) });
+  const post = (name, more) => ok(BOSS, name, 'Transaction', { ...at, reference: name, account: cash, party: 'X', ...more }), undo = (row) => ['Void', { row, notes: 'mistake' }];
+  const buy = await post('purchase', { type: 'Fuel Stock Receipt', tank, qty: 1000, rate: 1, method: 'Credit' });
+  const reading = await ok(BOSS, 'reading', 'Reading', { row: nozzle, closing: 600, testing: 0 });
+  await no(BOSS, 'void of a delivery already sold', ...undo(buy), /more fuel than T would have left/);
+  const collected = await post('collection', { type: 'Fuel Collection', amount: 1000 }), spent = await post('spent', { type: 'Expense', amount: 900 });
+  await no(BOSS, 'void of money already spent', ...undo(collected), /C would be left with less than zero/);
+  await ok(BOSS, 'void of the expense first', ...undo(spent));
+  const moved = await post('moved', { type: 'Transfer', destination: cash2, amount: 500 }), paidOut = await post('paid out', { type: 'Expense', account: cash2, amount: 400 });
+  await no(BOSS, 'void of a transfer already spent', ...undo(moved), /C2 would be left with less than zero/);
+  await ok(BOSS, 'void of that expense', ...undo(paidOut)); await ok(BOSS, 'then the transfer', ...undo(moved)); await ok(BOSS, 'then the collection', ...undo(collected));
+  const credit = await post('credit', { type: 'Customer Credit Fuel Sale', customer: buyer, meter: reading, qty: 10 }), paid = await post('paid', { type: 'Customer Payment', customer: buyer, amount: 1000 });
+  await no(BOSS, 'void of a credit sale already paid', ...undo(credit), /B has already paid/);
+  const settled = await post('settled', { type: 'Supplier Payment', party: 'X', amount: 1000 });
+  await ok(BOSS, 'reading back to what was in the tank', 'Reading', { row: nozzle, closing: 100, testing: 0 });
+  await no(BOSS, 'void of a purchase already paid', ...undo(buy), /X has already been paid/);
+  await ok(BOSS, 'void supplier payment', ...undo(settled)); await ok(BOSS, 'void purchase', ...undo(buy)); await ok(BOSS, 'void customer payment', ...undo(paid)); await ok(BOSS, 'void credit sale', ...undo(credit));
+  const correct = { ...at, row: oil, name: 'O', code: 'O', stock: 15, stockWas: 10, newId: uuid() };
+  await ok(BOSS, 'stock correction', 'Product', correct); await ok(BOSS, 'the same correction sent again', 'Product', correct);
+  eq((await ws(BOSS)).products.find((p) => p.id === oil).stock, 15, 'a correction sent twice counts once');
+  await no(BOSS, 'fuel received in the future', 'Receipt', { ...del, ...at, product: fuel, tank, productQty: 10, date: day(1) }, /cannot be in the future/);
+  await no(BOSS, 'packs received in the future', 'Receipt', { ...at, product: oil, qty: 1, party: 'X', reference: 'R', date: day(1) }, /cannot be in the future/);
+  const w = await ws(BOSS); eq(w.receipts.filter((r) => r.status !== 'Void').length, 0, 'nothing half saved');
+}
 // Sign-in guards
 for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])
   try { await q(sql); note(false, n, 'allowed'); } catch (e) { note(/PPMS/.test(e.message), n, e.message); }

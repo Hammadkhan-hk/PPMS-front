@@ -41,7 +41,7 @@ All SuperAdmin acceptance criteria are **implemented** as of 2026-12-09:
 | NFR-01 | NFR | Admin facility setup (e.g. car wash, ATM, mart); site revenue entries track amount, received, due and account. |
 | STOCK-01 | Stock | Reconcile physical tank dips against opening stock + receipts − net metered sales for shift. |
 | RECV-01 | Receiving | Available to admins, and to managers for their own site. Separate Petrol, Diesel and Lubricants pages. Fuel: date, vehicle, order/invoice, product quantity, arrival/dip times, required/actual dip, difference, received, order quantity and shortage/excess. Supplier/delivery reference optional for fuel; required for lubricant receipts. |
-| FIN-01 | Finance | Transactions, accounts/ledgers, customers/vehicles and receivables. Voiding preserves records and requires open related shift. Account balances derive from posted transactions, supplier bills, lubricant sales and NFR receipts. A Fuel Stock Receipt can bill a delivery already received, so its litres are not added to stock twice. Meter revenue is not automatically a cash collection transaction. |
+| FIN-01 | Finance | Transactions, accounts/ledgers, customers/vehicles and receivables. Voiding preserves records, requires open related shift, and is refused when it would leave an account, tank or amount owed below zero. Account balances derive from posted transactions, supplier bills, lubricant sales and NFR receipts. A Fuel Stock Receipt can bill a delivery already received, so its litres are not added to stock twice. Meter revenue is not automatically a cash collection transaction. |
 | HIST-01 | History | Change History page for SuperAdmin and Portal Admin (own organization), showing the latest 1,000 changes. Written by the database for every change, and nobody can edit it from the app. |
 | DASH-01 | Admin dashboard | Site and period analytics, fuel graph, revenue breakdown, balances, receivables, station overview and recent transactions. Sales card, fuel volume, charts, station performance, transactions and expenses use the selected period. Cash/bank balances and receivables are cumulative positions through the end date, explicitly labelled As of. Live shift action buttons remain operational controls. Period expenses replace the live-stock attention widget. |
 | DASH-02 | Manager dashboard | Minimal cards and graphs, assigned site only, shift open/close action. Last day is the default; all analytics follow the top range selection. Balances/receivables are cumulative through the end date. |
@@ -90,6 +90,9 @@ The app has no sample records. Accessible labels, theme contrast, responsive hor
 
 ## Future work (not implemented)
 Tested backup and restore, load testing, and paging for sites with several years of records.
+
+## Small animations (2026-12-22)
+Motion only answers something the person does or shows a changed figure, lasts under 1.5 seconds unless something is loading or pointed at, and stays off when the device asks for reduced motion. Rolling dashboard figures always end on the exact amount and do not move the layout. Rules are in src/motion.css. Data model unchanged.
 
 ## Shared typography (2026-12-04)
 All screens, admin and manager, auth and right drawers use src/typography.css: body/table/input 16px; labels/buttons/navigation 14px; metadata 13px; section titles 20px; drawer titles 24px; page titles 32px (28px mobile). Values use rem and respect the browser base font. Both themes share sizes. Local screen sizing overrides are prohibited. See UI_UX_AUDIT.md for findings and verification limits. Data model unchanged.

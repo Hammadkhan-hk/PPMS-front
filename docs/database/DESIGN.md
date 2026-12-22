@@ -44,6 +44,8 @@ Also new: a customer, account, facility, tank or nozzle stays at the site it was
 - A price change splits the readings in open shifts at the meter figure given.
 - Credit limits, account balances, amounts owed, rent left to pay, tank capacity, tank stock and lubricant stock are checked before anything is saved.
 - Collections and credit sales cannot be more than the shift's fuel revenue.
+- A void follows the same limits: it is refused when an account, a tank or an amount owed would end up below zero.
+- A delivery cannot be dated in the future.
 - Rates come from the product or the reading, never from the form.
 
 ## Sign-in
@@ -52,6 +54,7 @@ Also new: a customer, account, facility, tank or nozzle stays at the site it was
 - Emailed reset and sign-in links are blocked by a trigger, so an open inbox cannot be used to take over an account.
 - A new person chooses their password from a welcome email. `manage-user` makes that link itself, so the block above stays in place. It works once, for 3 days, and is never made for a Super Admin.
 - The email goes out through Gmail on port 465, using the Edge Function secrets `GMAIL_USER` and `GMAIL_APP_PASSWORD`. Links open `https://ppms-app.vercel.app`; set the secret `APP_URL` if the address changes.
+- Every read and save checks that the person's session still exists, so a new password set by an administrator signs them out at once.
 - The first Super Admin is made by hand with `supabase/first-super-admin.sql`.
 
 ## Changing the database

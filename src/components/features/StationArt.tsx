@@ -1,4 +1,4 @@
-/** Drawing of a petrol station for the sign-in page. */
+/** Drawing of a petrol station for the sign-in page. src/motion.css moves the car, screens and fuel as the form is filled in. */
 export function StationArt() {
   return (
     <svg className="login-station" viewBox="0 0 640 390" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -31,17 +31,31 @@ export function StationArt() {
         <path d="m227 180 41 17v83l-41-17Z" fill="#dcf9e7" />
         <path d="m268 197 21-10v84l-21 9Z" fill="#8dc5ae" />
         <path d="m227 180 22-10 40 17-21 10Z" fill="#b3ead1" />
-        <path d="m235 195 25 10v23l-25-10Z" fill="#173d40" />
+        <path className="station-screen" d="m235 195 25 10v23l-25-10Z" fill="#173d40" />
         <path d="m239 202 17 7m-17-1 12 5" stroke="#a6f2cb" strokeWidth="2" />
         <path d="m236 237 23 10v18l-23-10Z" fill="#59a58b" />
         <path d="M283 203c27 4 24 25 24 45 0 25-19 22-19 7v-16" stroke="#133438" strokeWidth="7" strokeLinecap="round" />
+        <path className="station-fuel" d="M283 203c27 4 24 25 24 45 0 25-19 22-19 7v-16" stroke="#a6f2cb" strokeWidth="3" strokeLinecap="round" />
         <path d="m284 230 9 4v15l-9-4Z" fill="#a6f2cb" />
         <path d="m323 220 32 14v66l-32-14Z" fill="#dcf9e7" />
         <path d="m355 234 18-9v66l-18 9Z" fill="#8dc5ae" />
         <path d="m323 220 18-9 32 14-18 9Z" fill="#b3ead1" />
-        <path d="m330 233 19 8v18l-19-8Z" fill="#173d40" />
+        <path className="station-screen" d="m330 233 19 8v18l-19-8Z" fill="#173d40" />
         <path d="m330 267 19 8v13l-19-8Z" fill="#59a58b" />
         <path d="M368 239c18 1 20 15 20 31 0 18-13 19-13 7v-13" stroke="#133438" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <g className="station-car">
+        <path d="M-7 0 84 28 121 10 31-18Z" fill="#0d2b2f" opacity=".45" />
+        <path d="M0-7 83 19V5L0-23Z" fill="#e9b949" />
+        <path d="m83 19 33-16v-14L83 5Z" fill="#c9962f" />
+        <path d="M0-23 83 5l33-16-83-28Z" fill="#f6d27a" />
+        <path d="m8-20 55 17-13-23-30-9Z" fill="#e9b949" />
+        <path d="m63-3 31-15-17-21-27 13Z" fill="#23484c" />
+        <path d="m20-35 30 9 27-13-30-9Z" fill="#fbe3a4" />
+        <path d="m13-21 20 6 2-12-14-4Zm23 7 22 7-9-16-11-3Z" fill="#23484c" />
+        <path d="m87 12 6-3V4l-6 3Zm19-10 6-2v-5l-6 2Z" fill="#fffbe6" />
+        <ellipse cx="17" cy="-1" rx="7" ry="8" fill="#0f2a2e" /><ellipse cx="17" cy="-1" rx="3" ry="3.5" fill="#b9cfc7" />
+        <ellipse cx="66" cy="14" rx="7" ry="8" fill="#0f2a2e" /><ellipse cx="66" cy="14" rx="3" ry="3.5" fill="#b9cfc7" />
       </g>
       <path d="m115 115 164-77 280 116-164 78Z" fill="url(#station-roof)" />
       <path d="m115 115 280 117v23L115 138Z" fill="#53aa8c" />

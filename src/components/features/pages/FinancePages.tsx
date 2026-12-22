@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, Clock, Eye, Fuel, Package, ShieldCheck, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { balance, money, number, outstanding, type Row } from '@/lib/api/model';
+import { siteStock } from '@/lib/api/operations';
 import { canUse } from '@/lib/api/permissions';
 import { formatDate } from '@/lib/utils';
 import { Badge, DataTable, PageHeading, Stats } from '@/components/ui/Display';
 import { AddButton, ExportButton, FilterBar, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
 
 type Range = { from: string; to: string };
+/** Packs at the chosen site, or at all of them. */
+const packsAt = (site: string, product: Row): number => (site === 'All Sites' ? Number(product.stock) || 0 : siteStock(product, site));
 const enabled = ['Active', 'Inactive'];
 
 export function ProductsPage({ page }: { page: PageProps }) {
@@ -28,7 +31,7 @@ export function ProductsPage({ page }: { page: PageProps }) {
         : <>
           <FilterBar {...page} statuses={enabled} />
           <DataTable headers={['Product', 'Code', tab === 'Fuel' ? 'Sold by' : 'Pack and stock', 'Price', 'Status', 'Actions']} empty="No products here yet."
-            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${p.stock} in stock`, <strong key="p">{money(p.price)}</strong>, status(p),
+            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${packsAt(page.site, p)} in stock`, <strong key="p">{money(p.price)}</strong>, status(p),
               <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p)}>Change price</button>}</RowActions>] }))} />
         </>}
     </section>
@@ -47,7 +50,7 @@ export function LubricantSalesPage({ page, range }: { page: PageProps; range: Ra
     <Stats items={[
       { label: 'Sales', value: money(total(sales, (r) => r.qty * r.rate)), icon: Wallet },
       { label: 'Packs sold', value: total(sales, (r) => r.qty), icon: Package },
-      { label: 'Packs in stock', value: total(db.products.filter((p: Row) => p.category === 'Lubricant'), (p) => Number(p.stock) || 0), icon: ShoppingBag, note: 'Right now' },
+      { label: 'Packs in stock', value: total(db.products.filter((p: Row) => p.category === 'Lubricant'), (p) => packsAt(page.site, p)), icon: ShoppingBag, note: 'Right now' },
     ]} />
     <section className="panel">
       <FilterBar {...page} dates />

@@ -1,0 +1,254 @@
+/* Small movements that answer what the person does. Nothing here moves on its own for long,
+   and all of it stays still for people who ask their device for less motion. */
+
+/* Layout for the moving parts */
+.station-screen {
+  transition: fill .4s ease
+}
+
+.station-fuel {
+  opacity: 0;
+  stroke-dasharray: 7 11
+}
+
+.station-car {
+  transform: translate(20px, 283px);
+  opacity: 0
+}
+
+/* Sign-in: a car arrives with the email, the pumps wake with the password, fuel flows while signing in. */
+.login-page:has(#email:valid, #password:valid) .station-car {
+  transform: translate(150px, 322px);
+  opacity: 1
+}
+
+.login-page:has(#password:valid) .station-screen {
+  fill: #a6f2cb
+}
+
+.login-page:has(form[aria-busy="true"]) .station-fuel {
+  opacity: 1
+}
+
+/* Tank level: a surface that ripples */
+.tank-level>div {
+  border-top: 0
+}
+
+.tank-wave {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: calc(100% + 80px);
+  height: 7px;
+  background: inherit;
+  transform-origin: bottom;
+  transform: scaleY(.45);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='7'%3E%3Cpath d='M0 4C14 4 26 0 40 0S66 4 80 4V7H0Z'/%3E%3C/svg%3E") repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='7'%3E%3Cpath d='M0 4C14 4 26 0 40 0S66 4 80 4V7H0Z'/%3E%3C/svg%3E") repeat-x
+}
+
+/* Dashboard figures: digits roll in a window laid over the real digit, so nothing around them shifts. */
+.rolling-digit {
+  position: relative
+}
+
+.rolling-digit>span {
+  display: none
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .station-car {
+    transition: transform 1.3s cubic-bezier(.2, .7, .2, 1), opacity .35s ease
+  }
+
+  .station-fuel {
+    transition: opacity .2s ease
+  }
+
+  .login-page:has(form[aria-busy="true"]) .station-fuel {
+    animation: fuel-flow .5s linear infinite
+  }
+
+  .tank-level>div {
+    transition: height .8s cubic-bezier(.2, .8, .3, 1);
+    animation: tank-fill .9s cubic-bezier(.2, .8, .3, 1)
+  }
+
+  .tank-wave {
+    transition: transform .5s ease;
+    animation: tank-ripple 1.6s linear infinite paused
+  }
+
+  .tank-card:is(:hover, :focus-within) .tank-wave {
+    transform: scaleY(1);
+    animation-play-state: running
+  }
+
+  .rolling-digit {
+    color: transparent
+  }
+
+  .rolling-digit>span {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    color: var(--text)
+  }
+
+  .rolling-digit>span>span {
+    display: block;
+    height: 100%;
+    animation: digit-roll .75s cubic-bezier(.2, .8, .2, 1) both
+  }
+
+  .rolling-digit i {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-style: normal
+  }
+
+  /* The chosen period slides across instead of jumping. */
+  @supports (anchor-scope: --chosen) {
+    .period-tabs,
+    .mini-tabs {
+      position: relative;
+      isolation: isolate;
+      anchor-scope: --chosen
+    }
+
+    .period-tabs button.selected,
+    .mini-tabs button.selected {
+      anchor-name: --chosen;
+      background: none;
+      box-shadow: none
+    }
+
+    .period-tabs:has(.selected)::before,
+    .mini-tabs:has(.selected)::before {
+      content: "";
+      position: absolute;
+      position-anchor: --chosen;
+      inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+      z-index: -1;
+      border-radius: 4px;
+      background: var(--surface);
+      box-shadow: 0 1px 3px #00000014;
+      transition: inset .28s cubic-bezier(.3, .9, .3, 1)
+    }
+  }
+
+  /* Buttons give a little when pressed. */
+  .button,
+  .login-submit {
+    transition: background .15s, transform .12s ease
+  }
+
+  .button:active:not(:disabled),
+  .theme-toggle:active,
+  .icon-button:active {
+    transform: scale(.96)
+  }
+
+  .theme-toggle svg {
+    animation: icon-turn .35s ease-out
+  }
+
+  .notification-button:hover svg {
+    transform-origin: 50% 10%;
+    animation: bell-swing .6s ease-in-out
+  }
+
+  /* "Saved": the tick draws itself. */
+  .toast.visible svg path {
+    stroke-dasharray: 24;
+    animation: tick-draw .4s .12s ease-out both
+  }
+
+  .form-error {
+    animation: error-nudge .35s ease-out
+  }
+
+  .tank-dialog[open],
+  .logout-dialog[open] {
+    animation: dialog-open .18s ease-out
+  }
+}
+
+@keyframes fuel-flow {
+  to {
+    stroke-dashoffset: -18
+  }
+}
+
+@keyframes tank-fill {
+  from {
+    height: 0
+  }
+}
+
+@keyframes tank-ripple {
+  to {
+    translate: -80px 0
+  }
+}
+
+@keyframes digit-roll {
+  from {
+    transform: none
+  }
+
+  to {
+    transform: translateY(calc(var(--steps) * -100%))
+  }
+}
+
+@keyframes icon-turn {
+  from {
+    transform: rotate(-70deg) scale(.6)
+  }
+}
+
+@keyframes bell-swing {
+  25% {
+    transform: rotate(14deg)
+  }
+
+  50% {
+    transform: rotate(-10deg)
+  }
+
+  75% {
+    transform: rotate(5deg)
+  }
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 24
+  }
+
+  to {
+    stroke-dashoffset: 0
+  }
+}
+
+@keyframes error-nudge {
+  25% {
+    transform: translateX(-5px)
+  }
+
+  60% {
+    transform: translateX(4px)
+  }
+}
+
+@keyframes dialog-open {
+  from {
+    transform: translateY(8px) scale(.98);
+    opacity: 0
+  }
+}

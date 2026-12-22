@@ -1,5 +1,25 @@
 # PPMS change history
 
+## 2026-12-22 — Security and bug review
+Needs the database migration `20261222210314_review_fixes.sql`, applied before the app goes live.
+- When an administrator sets a new password, the person is signed out at once everywhere. Before, an open screen kept working for up to an hour.
+- An entry can no longer be voided when that would leave an account, a tank or an amount owed below zero. The message says what to void first.
+- A lubricant stock correction sent again after a dropped connection counts once.
+- Editing a lubricant shows the stock of the chosen site. With several sites it showed the total of all of them, and saving would have added that to one site.
+- Stock on the products and lubricant sales pages follows the site chosen at the top.
+- Search no longer matches hidden record codes.
+- Billing rent asks for an account only when money was received.
+- A delivery cannot be dated in the future.
+- The browser may only load from and send to PPMS and its own database, and the sign-in cookie only travels over a secure connection.
+- Updated postcss, a build tool with known weaknesses.
+
+## 2026-12-22 — Small animations
+- Sign-in page: a car drives in once the email is typed, the pumps light up with the password, and fuel flows while signing in.
+- Dashboard: the figures roll to their new value like a pump counter, and the chosen period slides across.
+- Stock Reconciliation: tank levels fill up, and ripple when pointed at or tapped.
+- Small responses on buttons, the bell, the theme switch, confirmations, errors and the "Saved" tick.
+- They live in `src/motion.css` and `src/components/ui/RollingFigure.tsx`. They stay still when the device asks for less motion, and never change a saved figure.
+
 ## 2026-12-22 — Welcome emails
 - A new user gets an email from the PPMS Gmail account with a private link to choose their own password. The Add user form no longer asks for a password.
 - The link works once, for 3 days. A new password or email set by an administrator ends it. The SuperAdmin can send a new one from "Set new password" until the person has signed in.

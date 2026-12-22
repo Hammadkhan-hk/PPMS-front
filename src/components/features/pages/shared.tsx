@@ -33,6 +33,9 @@ const periods = [allDates, 'Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 
 export const nameOf = (rows: Row[], id: string) => rows.find((r) => r.id === id)?.name || '—';
 export const total = (rows: Row[], value: (r: Row) => number) => rows.reduce((n, r) => n + value(r), 0);
 
+/** Record ids are never shown, so a search must not find them. */
+const isId = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+
 /** Applies the site, search, status and date choices above a table. Voided rows only show when asked for. */
 export function listed({ site, filters }: PageProps, rows: Row[], range?: { from: string; to: string }) {
   const search = filters.search.trim().toLowerCase();
@@ -40,7 +43,7 @@ export function listed({ site, filters }: PageProps, rows: Row[], range?: { from
     if (site !== 'All Sites' && r.site && r.site !== site) return false;
     if (filters.status === 'All statuses' ? r.status === 'Void' : r.status !== filters.status) return false;
     if (range && r.date && ((range.from && r.date < range.from) || (range.to && r.date > range.to))) return false;
-    return !search || Object.values(r).some((value) => typeof value !== 'object' && String(value).toLowerCase().includes(search));
+    return !search || Object.values(r).some((value) => typeof value !== 'object' && !isId(String(value)) && String(value).toLowerCase().includes(search));
   });
 }
 

@@ -10,6 +10,7 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: { secure: request.nextUrl.protocol === 'https:' },
     cookies: {
       getAll() {
         return request.cookies.getAll();
