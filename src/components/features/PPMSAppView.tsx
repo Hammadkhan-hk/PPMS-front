@@ -235,8 +235,8 @@ export default function PPMSAppView() {
           {screen()}
         </main>
         <footer>
-          <span>© {today().slice(0, 4)} PPMS</span>
-          <span>Records are saved online</span>
+          <span>Copyright © {today().slice(0, 4)} PPMS. All rights reserved.</span>
+          <strong>Every litre counted. Every rupee clear.</strong>
         </footer>
       </div>
 

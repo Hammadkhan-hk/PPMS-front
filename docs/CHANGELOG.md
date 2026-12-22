@@ -2,6 +2,8 @@
 
 ## 2026-12-23 — Footer
 - Removed the "Brand guide" and "Logo artwork" links from the footer. The files are still in `public/brand`.
+- The footer and the sign-in page now show "Every litre counted. Every rupee clear." and "Copyright © 2026 PPMS. All rights reserved." The year follows the calendar.
+- Removed "Records are saved online" from the footer.
 
 ## 2026-12-23 — Sign-in page
 - The two floating banners are back beside the station picture. They were removed in the 2026-12-22 clean-up.

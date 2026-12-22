@@ -97,6 +97,7 @@ export function LoginScreen({ theme, themeSwitch, onSignIn, onChoosePassword, on
             ? <p className="login-local-note">Already have a password? <button type="button" className="text-button" onClick={onCancel}>Sign in</button></p>
             : <p className="login-local-note">Forgot your password? Ask your administrator to set a new one.</p>}
         </div>
+        <p className="login-footer"><strong>Every litre counted. Every rupee clear.</strong><br />Copyright © {new Date().getFullYear()} PPMS. All rights reserved.</p>
       </section>
     </main>
   );

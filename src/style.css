@@ -1009,6 +1009,11 @@ footer {
   border-top: 1px solid var(--border)
 }
 
+footer strong {
+  color: var(--accent);
+  font-weight: 600
+}
+
 /* Keyboard focus stops above the footer. */
 html {
   scroll-padding-bottom: 72px
