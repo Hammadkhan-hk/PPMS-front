@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Bell, Building2, Check, ChevronRight, ClipboardList, Droplets, Fuel, History, LayoutDashboard, LogOut, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { usePPMSViewModel } from '@/hooks/usePPMSViewModel';
-import { toggleStatus } from '@/lib/api/forms';
+import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
 import { canOpen, isManager, isSuperAdmin, needsShift, receiptPages } from '@/lib/api/permissions';
 import { presetRange } from '@/lib/api/reportRange';
@@ -24,7 +24,6 @@ import { MeterReadingsPage, ShiftHistoryPage, StockPage, TransactionsPage } from
 import { allDates, type Filters, type PageProps } from './pages/shared';
 
 const allSites = 'All Sites';
-const organizationKey = 'ppms-organization';
 
 const navigation: [string, [string, LucideIcon][]][] = [
   ['Overview', [['Dashboard', LayoutDashboard]]],
@@ -44,10 +43,11 @@ type Dialog =
 const freshFilters = (): Filters => ({ search: '', status: 'All statuses', period: allDates, ...presetRange('Last 7 days', today(), '', '') });
 
 export default function PPMSAppView() {
-  const { workspace: full, account, changeSession, theme, setTheme, saveWorkspace, savePassword, viewForUser } = usePPMSViewModel();
+  const { workspace: full, status, stale, start, refresh, enter, enterFirstTime, leave, openOrganization, save, changePassword, theme, setTheme } = usePPMSViewModel();
+  /** The private part of a welcome email's link, kept out of the address bar once read. */
+  const [welcome, setWelcome] = useState(() => window.location.hash.match(/^#welcome=(.+)/)?.[1]);
   const [page, setPage] = useState('Dashboard');
   const [chosenSite, setChosenSite] = useState(allSites);
-  const [chosenOrganization, setChosenOrganization] = useState(() => sessionStorage.getItem(organizationKey) || '');
   const [dashboardPeriod, setDashboardPeriod] = useState(lastDay);
   const [filters, setAllFilters] = useState(freshFilters);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -55,6 +55,18 @@ export default function PPMSAppView() {
   const [toast, setToast] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+  useEffect(() => {
+    // The link can also be opened in a tab that already shows PPMS.
+    const read = () => {
+      const link = window.location.hash.match(/^#welcome=(.+)/)?.[1];
+      if (!link) return;
+      setWelcome(link);
+      window.history.replaceState(null, '', window.location.pathname);
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
 
   const dark = theme === 'dark';
   const themeSwitch = (
@@ -67,44 +79,63 @@ export default function PPMSAppView() {
     setMenuOpen(false);
     window.scrollTo(0, 0);
   }
-  function startSession(userId: string) {
-    changeSession(userId);
+  function startFresh() {
     setChosenSite(allSites);
     setDashboardPeriod(lastDay);
     setDialog(null);
     go('Dashboard');
   }
 
-  if (!account) {
-    return <LoginScreen workspace={full} theme={theme} themeSwitch={themeSwitch} onSignIn={startSession} onPasswordCreated={savePassword} />;
+  if (status === 'loading') return <main className="start-screen" aria-busy="true"><p role="status">Loading your records…</p></main>;
+  if (status === 'unreachable') {
+    return <main className="start-screen"><h1>PPMS could not be reached</h1><p>Check your internet connection, then try again.</p><button className="button primary" onClick={start}>Try again</button></main>;
+  }
+  const account: Row | undefined = full?.users.find((u: Row) => u.id === full.userId);
+  if (welcome || !full || !account) {
+    return <LoginScreen key={welcome} theme={theme} themeSwitch={themeSwitch} onCancel={() => setWelcome(undefined)}
+      onSignIn={async (email, password) => { await enter(email, password); startFresh(); }}
+      onChoosePassword={welcome ? async (password) => { await enterFirstTime(welcome, password); setWelcome(undefined); startFresh(); } : undefined} />;
   }
 
   const user = account;
   const manager = isManager(user), superAdmin = isSuperAdmin(user);
   const activeOrganizations: Row[] = full.organizations.filter((o: Row) => o.status === 'Active');
-  const organizationId: string | undefined = superAdmin ? (activeOrganizations.find((o) => o.id === chosenOrganization) || activeOrganizations[0])?.id : user.organizationId;
-  const db = viewForUser(user, organizationId);
+  const organizationId: string | undefined = full.organizationId;
+  // The records on screen belong to one organization. Only the list of sites covers more, for the Super Admin.
+  const db: Row = { ...full, activeOrganizationId: organizationId, settings: full.settings.filter((s: Row) => s.organizationId === organizationId) };
   const sites: string[] = db.settings.filter((s: Row) => s.status !== 'Inactive').map((s: Row) => s.site);
   const site: string = manager ? user.site : sites.includes(chosenSite) ? chosenSite : allSites;
   const shiftSite = site === allSites ? sites[0] || '' : site;
   const shift = db.shifts.find((s: Row) => s.site === shiftSite && s.status === 'Open');
   const alerts = siteAlerts(db, site), hasAlerts = alerts.lowTanks.length + alerts.unpaidRent.length > 0;
 
-  function notify(text: string) {
+  function notify(text: string, time = 4200) {
     clearTimeout(toastTimer.current);
     setToast(text);
-    toastTimer.current = setTimeout(() => setToast(''), 4200);
+    toastTimer.current = setTimeout(() => setToast(''), time);
   }
-  const save = (next: Row, action: string) => saveWorkspace(next, action, user);
-  function switchOrganization(id: string) {
-    sessionStorage.setItem(organizationKey, id);
-    setChosenOrganization(id);
-    setChosenSite(allSites);
-    go('Dashboard');
+  async function switchOrganization(id: string) {
+    try {
+      await openOrganization(id);
+      setChosenSite(allSites);
+      go('Dashboard');
+    } catch {
+      notify('That organization could not be opened. Try again.');
+    }
   }
-  function formSaved(kind: string, record: Row) {
-    if (kind === 'Organization' && !full.organizations.some((o: Row) => o.id === record.id)) switchOrganization(record.id);
+  async function sendWelcome(id: string, added = '') {
+    notify(added + 'Sending the welcome email…', 60000);
+    try {
+      await saveEntry('Welcome email', { row: id });
+      notify(added + 'Welcome email sent');
+    } catch (problem) {
+      notify(added + (problem as Error).message, 15000);
+    }
+  }
+  function formSaved(kind: string, id: string, isNew: boolean) {
+    if (kind === 'Organization' && isNew) void switchOrganization(id);
     setDialog(null);
+    if (kind === 'User' && isNew) return void sendWelcome(id, 'User added. ');
     notify('Saved');
   }
   function exportRows(name: string, rows: Row[]) {
@@ -199,24 +230,24 @@ export default function PPMSAppView() {
           </div>
         </header>
         <main className="content">
+          {stale && <p className="info-box" role="status">These figures may be out of date, because PPMS could not be reached. <button className="text-button" onClick={() => refresh().catch(() => {})}>Refresh</button></p>}
           <div className="print-identity"><BrandLogo />Petrol Pump Management System</div>
           {screen()}
-          <footer>
-            <span>© {today().slice(0, 4)} PPMS</span>
-            <span className="brand-files"><a href="/brand/PPMS-Brand-Guide.pdf" target="_blank" rel="noopener">Brand guide</a><a href="/brand/PPMS-Logo-Artwork.zip" download>Logo artwork</a></span>
-            <span>Data is saved in this browser only</span>
-          </footer>
         </main>
+        <footer>
+          <span>© {today().slice(0, 4)} PPMS</span>
+          <span className="brand-files"><a href="/brand/PPMS-Brand-Guide.pdf" target="_blank" rel="noopener">Brand guide</a><a href="/brand/PPMS-Logo-Artwork.zip" download>Logo artwork</a></span>
+          <span>Records are saved online</span>
+        </footer>
       </div>
 
-      {dialog?.type === 'form' && <RecordDialog key={dialog.form.kind + (dialog.form.row?.id || '')} dialog={dialog.form} db={db} full={full} account={user} organizationId={organizationId} sites={sites} onSave={save} onSaved={formSaved} onClose={closeDialog} />}
+      {dialog?.type === 'form' && <RecordDialog key={dialog.form.kind + (dialog.form.row?.id || '')} dialog={dialog.form} db={db} full={full} account={user} organizationId={organizationId} sites={sites} onSave={save} onPassword={(current, password) => changePassword(user.email, current, password)} onSaved={formSaved} onWelcome={(id) => { closeDialog(); void sendWelcome(id); }} onClose={closeDialog} />}
       {dialog?.type === 'view' && <DetailsDialog db={db} account={user} row={dialog.row} onClose={closeDialog} />}
       {dialog?.type === 'ledger' && <LedgerDialog db={db} row={dialog.row} onClose={closeDialog} />}
       {dialog?.type === 'alerts' && <AlertsDialog db={db} site={site} onClose={closeDialog} />}
-      {dialog?.type === 'logout' && <LogoutDialog onCancel={closeDialog} onConfirm={() => startSession('')} />}
-      {dialog?.type === 'toggle' && <ToggleDialog table={dialog.table} row={dialog.row} onClose={closeDialog} onConfirm={() => {
-        const { next, action } = toggleStatus(db, dialog.table, dialog.row.id);
-        save(next, action);
+      {dialog?.type === 'logout' && <LogoutDialog onCancel={closeDialog} onConfirm={async () => { await leave(); startFresh(); }} />}
+      {dialog?.type === 'toggle' && <ToggleDialog table={dialog.table} row={dialog.row} onClose={closeDialog} onConfirm={async () => {
+        await save('Status', { table: dialog.table, row: dialog.row.id, active: dialog.row.status === 'Inactive' });
         closeDialog();
         notify(dialog.row.status === 'Inactive' ? 'Enabled' : 'Disabled');
       }} />}
@@ -229,24 +260,27 @@ function BrandLogo() {
   return <span className="ppms-signature"><img className="logo-light" src="/brand/PPMS-petrol.svg" alt="PPMS" /><img className="logo-dark" src="/brand/PPMS-mint.svg" alt="PPMS" /><img className="logo-print" src="/brand/PPMS-black.svg" alt="PPMS" /></span>;
 }
 
-function ToggleDialog({ table, row, onClose, onConfirm }: { table: string; row: Row; onClose: () => void; onConfirm: () => void }) {
+function ToggleDialog({ table, row, onClose, onConfirm }: { table: string; row: Row; onClose: () => void; onConfirm: () => Promise<void> }) {
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const enable = row.status === 'Inactive';
   const effect = enable ? 'It can be used again straight away.'
     : table === 'users' ? 'They will not be able to sign in. Their past work stays in the records.'
       : table === 'organizations' ? 'Nobody in this organization will be able to sign in. Its records are kept.'
         : 'It can no longer be used for new entries. Past records are kept.';
-  function confirm() {
+  async function confirm() {
+    setSaving(true);
     try {
-      onConfirm();
+      await onConfirm();
     } catch (problem) {
       setError((problem as Error).message);
+      setSaving(false);
     }
   }
   return (
     <Drawer variant="dialog" title={`${enable ? 'Enable' : 'Disable'} ${row.name}?`} onClose={onClose}>
       <div className="drawer-body"><p>{effect}</p><FormError>{error}</FormError></div>
-      <div className="drawer-footer"><button className="button" onClick={onClose}>Cancel</button><button className="button primary" onClick={confirm}>{enable ? 'Enable' : 'Disable'}</button></div>
+      <div className="drawer-footer"><button className="button" onClick={onClose}>Cancel</button><button className="button primary" disabled={saving} onClick={confirm}>{enable ? 'Enable' : 'Disable'}</button></div>
     </Drawer>
   );
 }

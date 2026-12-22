@@ -1,0 +1,5 @@
+project_id = "ppms"
+
+# This function checks who is signed in by itself.
+[functions.manage-user]
+verify_jwt = false

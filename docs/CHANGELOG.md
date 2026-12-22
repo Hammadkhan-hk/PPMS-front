@@ -1,5 +1,25 @@
 # PPMS change history
 
+## 2026-12-22 — Welcome emails
+- A new user gets an email from the PPMS Gmail account with a private link to choose their own password. The Add user form no longer asks for a password.
+- The link works once, for 3 days. A new password or email set by an administrator ends it. The SuperAdmin can send a new one from "Set new password" until the person has signed in.
+- If the email cannot be sent, the user is still added and the screen says why.
+- Supabase's own emailed sign-in and reset links stay blocked, and no link can be made for the SuperAdmin.
+
+## 2026-12-22 — Footer
+- The footer stays at the bottom of the window on every page, also while scrolling. Messages such as "Saved" appear above it.
+
+## 2026-12-22 — Records and sign-in moved to Supabase
+- Records are saved in a Supabase database, so everyone sees the same figures from any device. Records kept in a browser before this were test data and are not carried over.
+- Sign-in uses Supabase. People stay signed in until they log out. Public sign-up and emailed reset links are blocked.
+- Role and site limits are checked by the database on every read and save, not only by the screens.
+- Amounts are never rounded, and screens show them in full.
+- A customer, account, facility, tank or nozzle stays at the site it was added to. A product's kind (petrol, diesel or lubricant) is chosen once.
+- Lubricant stock is counted per site. Changing it by hand is saved as a correction.
+- A Fuel Stock Receipt can bill a delivery already received, so its litres are not added to stock twice. Payments for one rent bill can go into different accounts.
+- Change History is written by the database and shows the latest 1,000 changes.
+- Removed the sample records and the old browser storage code and tests. Added `npm run test:db`.
+
 ## 2026-12-22 — Turning tanks off
 - Added the missing button to turn a tank off or on (TANK-01). A tank can be turned off only after its nozzles are, and a nozzle can be turned on only while its tank is on. Fuel cannot be received into a tank that is off.
 

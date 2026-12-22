@@ -5,8 +5,8 @@ import { allocation, shiftOrder } from '@/lib/api/operations';
 import { formatDate } from '@/lib/utils';
 import { FormError, PageHeading } from '@/components/ui/Display';
 
-export type OpsProps = {db: Row; site: string; sites: string[]; save: (next: Row, action: string) => void; notify: (text: string) => void};
-const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+export type OpsProps = {db: Row; site: string; sites: string[]; save: (kind: string, entry: Row) => Promise<string>; notify: (text: string) => void};
+const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 7});
 const fields = [['credit','Credit sales'], ['card','QR and card'], ['own','Own use and testing']];
 export function ShiftSales(props: OpsProps & {onlyOpenShift?:boolean;onExpense:(shift:Row)=>void}) {
   const [local,setLocal] = useState(props.sites[0]||'');
@@ -22,6 +22,7 @@ export function ShiftSales(props: OpsProps & {onlyOpenShift?:boolean;onExpense:(
 function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onExpense:(shift:Row)=>void}) {
   const [draft,setDraft] = useState<Row>({});
   const [error,setError] = useState('');
+  const [saving,setSaving] = useState(false);
   const closed = shift.status !== 'Open';
   const meters = db.meters.filter((m: Row) => m.shift === shift.id);
   const columns = db.products.filter((p: Row) => p.category === 'Fuel' && (p.status === 'Active' || meters.some((m: Row)=>m.product===p.id))).map((p: Row) => {
@@ -37,16 +38,14 @@ function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onEx
   const cashAmount=columns.filter((c:Row)=>c.has).reduce((n:number,c:Row)=>n+c.cash*c.unitRate,0);
   const expenses=db.transactions.filter((r:Row)=>r.site===shift.site&&r.shift===shift.id&&r.type==='Expense'&&r.status!=='Void');
   const expenseAmount=expenses.reduce((n:number,r:Row)=>n+Number(r.amount),0);
-  function submit(e: React.FormEvent) {
-    e.preventDefault(); if (closed || invalid.length) return;
-    const next = structuredClone(db); next.allocations ??= {}; next.allocations[shift.id] = {};
-    for (const c of columns.filter((c: Row)=>c.has)) {
-      const v = c.values;
-      next.allocations[shift.id][c.p.id] = {credit:Number(v.credit),card:Number(v.card), ...(Number(v.own)===c.testing ? {} : {own:Number(v.own)})};
-    }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); if (closed || invalid.length || saving) return;
+    const split = Object.fromEntries(columns.filter((c: Row)=>c.has).map((c: Row)=>[c.p.id,{credit:c.values.credit,card:c.values.card,own:c.values.own}]));
+    setSaving(true);
     try {
-      save(next,'Saved sales breakdown · '+shift.id); setDraft({}); setError(''); notify('Sales breakdown saved');
+      await save('Sales split',{row:shift.id,split}); setDraft({}); setError(''); notify('Sales breakdown saved');
     } catch (problem) { setError((problem as Error).message); }
+    setSaving(false);
   }
   return <form onSubmit={submit}><div className="panel-head"><h2 className="sales-summary-title">Litres sold</h2></div><div className="table-scroll"><table className="ops-summary"><thead><tr><th>Product</th>{columns.map((c: Row)=><th key={c.p.id}>{c.p.name}<small className="block muted">{c.p.code} · {c.nozzles.join(', ') || 'No readings'}</small></th>)}</tr></thead>
     <tbody><tr><th>Total sales</th>{columns.map((c: Row)=><td key={c.p.id}>{c.has ? fmt(c.total) : '—'}</td>)}</tr>
@@ -62,5 +61,5 @@ function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onEx
       <p>Uses the rates recorded with each reading. Bank expenses are included.</p>
     </section>
     <FormError>{error}</FormError>
-    <div className="panel-head ops-controls"><p role="status">{closed ? 'This shift is closed. Reopen it to change these figures.' : invalid.length ? 'Credit, card and own use add up to more than the fuel sold for '+invalid.map((c: Row)=>c.p.name).join(', ')+'.' : 'Own use starts at the testing litres from the meter readings.'}</p><button className="button primary" disabled={closed || !meters.length || !!invalid.length}>Save breakdown</button></div></form>;
+    <div className="panel-head ops-controls"><p role="status">{closed ? 'This shift is closed. Reopen it to change these figures.' : invalid.length ? 'Credit, card and own use add up to more than the fuel sold for '+invalid.map((c: Row)=>c.p.name).join(', ')+'.' : 'Own use starts at the testing litres from the meter readings.'}</p><button className="button primary" disabled={closed || saving || !meters.length || !!invalid.length}>{saving ? 'Saving…' : 'Save breakdown'}</button></div></form>;
 }

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Droplets, Receipt } from 'lucide-react';
+import { loadHistory } from '@/lib/api/backend';
 import { balance, money, number, type Row } from '@/lib/api/model';
 import { tankLevels } from '@/lib/api/operations';
 import { isManager } from '@/lib/api/permissions';
@@ -6,7 +8,7 @@ import { formatDate, plural } from '@/lib/utils';
 import { DataTable, Details } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 
-const hidden = new Set(['id', 'organizationId', 'credential', 'final', 'manager', 'stockBySite', 'notes']);
+const hidden = new Set(['id', 'organizationId', 'final', 'manager', 'stockBySite', 'notes', 'delivery', 'billed']);
 const labels: Record<string, string> = {
   qty: 'Quantity', party: 'Party', businessDate: 'Business date', limit: 'Credit limit', terms: 'Days to pay', due: 'Due', rent: 'Monthly rent',
   voidReason: 'Void reason', destination: 'Moved to', opening: 'Opening', number: 'Account number', start: 'Starts', end: 'Ends',
@@ -22,7 +24,7 @@ function readable(db: Row, key: string, value: unknown, row: Row) {
   if (key === 'vehicle') return db.customers.find((c: Row) => c.id === row.customer)?.vehicles.find((v: Row) => v.id === value)?.registration || '—';
   if (moneyFields.has(key)) return money(Number(value));
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return formatDate(String(value));
-  return typeof value === 'number' ? value.toLocaleString('en-PK') : String(value);
+  return typeof value === 'number' ? value.toLocaleString('en-PK', { maximumFractionDigits: 7 }) : String(value);
 }
 
 export function DetailsDialog({ db, account, row, onClose }: { db: Row; account: Row; row: Row; onClose: () => void }) {
@@ -33,12 +35,18 @@ export function DetailsDialog({ db, account, row, onClose }: { db: Row; account:
       return [label[0].toUpperCase() + label.slice(1), readable(db, key, value, row)];
     });
   if (row.notes) items.push(['Notes', row.notes]);
-  const history: Row[] = isManager(account) ? [] : db.audit.filter((entry: Row) => entry.action.includes(row.id));
+  const [history, setHistory] = useState<Row[]>([]);
+  const showHistory = !isManager(account);
+  useEffect(() => {
+    let open = true;
+    if (showHistory) loadHistory(row.id).then((entries) => open && setHistory(entries), console.error);
+    return () => { open = false; };
+  }, [row.id, showHistory]);
   return (
     <Drawer title={row.name || row.reference || row.type || 'Details'} closeOnOutsideClick onClose={onClose}>
       <div className="drawer-body">
         <Details items={items} />
-        {!!history.length && <><h3>Changes</h3>{history.map((entry) => <p className="helper" key={entry.id}>{entry.at} · {entry.by}: {entry.action.replace(row.id, '').replace(/\s+/g, ' ').trim()}</p>)}</>}
+        {!!history.length && <><h3>Changes</h3>{history.map((entry) => <p className="helper" key={entry.id}>{entry.at} · {entry.by}: {entry.action}</p>)}</>}
       </div>
     </Drawer>
   );
@@ -51,7 +59,7 @@ export function LedgerDialog({ db, row, onClose }: { db: Row; row: Row; onClose:
     ...live(db.transactions).filter((t) => t.account === row.id).map((t) => entry(t, t.type, ['Customer Payment', 'Fuel Collection', 'Adjustment'].includes(t.type) ? t.amount : -t.amount)),
     ...live(db.transactions).filter((t) => t.type === 'Transfer' && t.destination === row.id).map((t) => entry(t, 'Transfer in', t.amount)),
     ...live(db.sales).filter((r) => r.account === row.id).map((r) => entry(r, 'Lubricant sale', r.qty * r.rate)),
-    ...live(db.nfr).filter((r) => r.account === row.id && r.received).map((r) => entry(r, 'Rent', r.received)),
+    ...live(db.rentPayments).filter((r) => r.account === row.id).map((r) => entry(r, 'Rent', r.amount)),
   ].sort((a, b) => b.date.localeCompare(a.date));
   return (
     <Drawer title={row.name} closeOnOutsideClick onClose={onClose}>

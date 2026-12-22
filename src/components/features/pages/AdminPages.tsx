@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Building2, Eye, KeyRound, MapPin, Pencil, Power, Settings } from 'lucide-react';
+import { loadHistory } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
 import { canManageUser, canUse, isSuperAdmin } from '@/lib/api/permissions';
 import { initials } from '@/lib/utils';
@@ -44,7 +46,7 @@ export function UsersPage({ page }: { page: PageProps }) {
       <DataTable headers={['User', 'Role', 'Organization', 'Site', 'Phone', 'Status', 'Actions']} empty="No users yet."
         rows={users.map((u) => ({ key: u.id, cells: [
           <div key="u" className="station-cell"><span className="avatar">{initials(u.name)}</span><TwoLines main={u.name} small={u.email} /></div>,
-          u.role, nameOf(full.organizations, u.organizationId), u.site || 'All sites', u.phone || '—', <span key="s">{status(u)}{canManageUser(account, u) && !u.credential && <small className="block muted">No password set</small>}</span>,
+          u.role, nameOf(full.organizations, u.organizationId), u.site || 'All sites', u.phone || '—', <span key="s">{status(u)}</span>,
           <RowActions key="a" page={page} row={u} kind="User" table="users" canDisable={canManageUser(account, u)}>
             {canManageUser(account, u) && <button title="Set new password" aria-label={'Set new password for ' + u.name} onClick={() => page.open('Reset password', u)}><KeyRound size={15} /></button>}
           </RowActions>,
@@ -93,17 +95,22 @@ export function ProfilePage({ page }: { page: PageProps }) {
 }
 
 export function ChangeHistoryPage({ page }: { page: PageProps }) {
-  const { db, full, account } = page;
+  const { full, account } = page;
   const superAdmin = isSuperAdmin(account);
-  const entries = listed({ ...page, site: 'All Sites', filters: { ...page.filters, status: 'All statuses' } }, superAdmin ? full.audit : db.audit);
+  const [history, setHistory] = useState<Row[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    loadHistory().then(setHistory, (problem) => { console.error(problem); setFailed(true); });
+  }, [full]);
+  const entries = listed({ ...page, site: 'All Sites', filters: { ...page.filters, status: 'All statuses' } }, history || []);
   const shown = entries.slice(0, 200);
   return <>
-    <PageHeading title="Change History" note={superAdmin ? 'Every saved change, in all organizations.' : 'Every saved change in your organization.'}>
+    <PageHeading title="Change History" note={superAdmin ? 'The latest 1,000 changes, in all organizations.' : 'The latest 1,000 changes in your organization.'}>
       <ExportButton onClick={() => page.exportRows('change-history', entries)} />
     </PageHeading>
     <section className="panel">
       <FilterBar {...page} />
-      <DataTable headers={['When', 'Who', 'Change', ...(superAdmin ? ['Organization'] : [])]} empty="No changes match."
+      <DataTable headers={['When', 'Who', 'Change', ...(superAdmin ? ['Organization'] : [])]} empty={failed ? 'The history could not be loaded. Open this page again to retry.' : history ? 'No changes match.' : 'Loading…'}
         rows={shown.map((entry, i) => ({ key: `${entry.id}-${i}`, cells: [entry.at, entry.by || '—', entry.action, ...(superAdmin ? [nameOf(full.organizations, entry.organizationId)] : [])] }))} />
     </section>
     {entries.length > shown.length && <p className="helper">Showing the latest 200 of {entries.length}. Search or export to see the rest.</p>}

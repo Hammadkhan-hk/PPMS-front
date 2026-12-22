@@ -4,7 +4,7 @@ import { supabaseEnv } from '@/config/env';
 
 export async function updateSession(request: NextRequest) {
   const { url, publishableKey } = supabaseEnv;
-  // Sign-in does not use Supabase yet, so the app must still open when it is not configured.
+  // Without its settings the app opens and says it cannot reach the database.
   if (!url || !publishableKey) return NextResponse.next({ request });
 
   let supabaseResponse = NextResponse.next({ request });
@@ -33,4 +33,4 @@ export async function updateSession(request: NextRequest) {
     console.error('Supabase session refresh failed.', error);
   }
   return supabaseResponse;
-}
+}

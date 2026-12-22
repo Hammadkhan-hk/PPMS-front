@@ -286,7 +286,9 @@ strong {
 
 .main {
   width: calc(100% - 238px);
-  margin-left: 238px
+  margin-left: 238px;
+  display: flex;
+  flex-direction: column
 }
 
 .topbar {
@@ -368,9 +370,11 @@ strong {
 }
 
 .content {
+  flex: 1;
+  width: 100%;
   max-width: 1660px;
   margin: 0 auto;
-  padding: 32px 34px 0
+  padding: 32px 34px 24px
 }
 
 .page-heading {
@@ -520,7 +524,7 @@ strong {
   letter-spacing: -.8px;
   font-weight: 600;
   color: #22383e;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   line-height: 1.2
 }
 
@@ -991,23 +995,23 @@ tbody tr:hover {
   margin-left: 8px
 }
 
+/* Stays at the bottom of the window. It keeps its own space, so the end of a page is never behind it. */
 footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 15px;
-  padding: 27px 0;
-  color: #a0aaac
+  gap: 4px 12px;
+  padding: 12px 34px;
+  background: var(--page);
+  border-top: 1px solid var(--border)
 }
 
-footer>span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 6px
-}
-
-footer .live-dot {
-  height: 4px;
-  width: 4px
+/* Keyboard focus stops above the footer. */
+html {
+  scroll-padding-bottom: 72px
 }
 
 .muted {
@@ -1406,7 +1410,7 @@ section+section.section-gap {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 25px;
+  bottom: 76px;
   transform: translate(-50%, 15px);
   padding: 13px 20px;
   background: #173d32;
@@ -1505,7 +1509,7 @@ input[type=number] {
 
 @media(min-width:1500px) {
   .content {
-    padding: 38px 42px 0
+    padding: 38px 42px 24px
   }
 
 
@@ -1546,7 +1550,7 @@ input[type=number] {
   }
 
   .content {
-    padding: 26px 23px 0
+    padding: 26px 23px 24px
   }
 
   .topbar {
@@ -1680,10 +1684,6 @@ input[type=number] {
   .shift-banner>div:first-child {
     flex-wrap: wrap
   }
-
-  footer {
-    flex-wrap: wrap
-  }
 }
 
 @media(max-width:767px) {
@@ -1754,7 +1754,11 @@ input[type=number] {
   }
 
   .content {
-    padding: 24px 16px 0
+    padding: 24px 16px 24px
+  }
+
+  footer {
+    padding: 8px 16px
   }
 
   .page-heading {
@@ -1917,6 +1921,7 @@ input[type=number] {
   }
 
   .main {
+    display: block;
     margin: 0;
     width: 100%
   }
@@ -2623,11 +2628,6 @@ dialog.tank-form-drawer {
 .brand-files a {
   color: var(--accent);
   text-decoration: underline
-}
-
-footer {
-  flex-wrap: wrap;
-  gap: 12px
 }
 
 
@@ -3394,4 +3394,14 @@ button.brand {
 
 .profile-panel .heading-actions {
   justify-content: center
+}
+
+.start-screen {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
 }

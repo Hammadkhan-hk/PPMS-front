@@ -20,7 +20,7 @@ export function dashboardFigures(db: Row, site: string, { from, to, shiftIds }: 
     return r.status !== 'Void' && (site === 'All Sites' || r.site === site) && (!date || date <= to)
       && (!shiftIds || !r.shift || date < to || shiftIds.has(r.shift));
   };
-  const ledger = { ...db, transactions: db.transactions.filter(upToEnd), sales: db.sales.filter(upToEnd), nfr: db.nfr.filter(upToEnd) };
+  const ledger = { ...db, transactions: db.transactions.filter(upToEnd), sales: db.sales.filter(upToEnd), rentPayments: db.rentPayments.filter(upToEnd) };
 
   return {
     meters,

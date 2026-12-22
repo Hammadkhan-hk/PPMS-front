@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Check, Clock } from 'lucide-react';
-import { applyForm, closingChecklist, FormError as FormProblem } from '@/lib/api/forms';
-import { hasHistory } from '@/lib/api/manager';
 import { liters, money, number, type Row } from '@/lib/api/model';
-import { tankLevels } from '@/lib/api/operations';
-import { allowedTransactionTypes, isManager } from '@/lib/api/permissions';
+import { closingChecklist, hasHistory, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
+import { allowedTransactionTypes, isManager, isSuperAdmin } from '@/lib/api/permissions';
 import { formatDate, today } from '@/lib/utils';
 import { Badge, FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
@@ -18,9 +16,12 @@ type Props = {
   account: Row;
   organizationId?: string;
   sites: string[];
-  /** Stores the change. Throws when it cannot be saved. */
-  onSave: (next: Row, action: string) => void;
-  onSaved: (kind: string, record: Row) => void;
+  /** Saves the form and returns the record's id. Throws when it cannot be saved. */
+  onSave: (kind: string, entry: Row) => Promise<string>;
+  onPassword: (current: string, password: string) => Promise<void>;
+  onSaved: (kind: string, id: string, isNew: boolean) => void;
+  /** Sends the welcome email again. */
+  onWelcome: (id: string) => void;
   onClose: () => void;
 };
 
@@ -33,7 +34,11 @@ const submitLabels: Record<string, string> = {
   Price: 'Change price', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction', Password: 'Change password', 'Reset password': 'Set password',
 };
 /** Choices that belong to a site, so they are cleared when the site changes. */
-const siteChoices = ['account', 'destination', 'customer', 'vehicle', 'meter', 'tank', 'facility'];
+const siteChoices = ['account', 'destination', 'customer', 'vehicle', 'meter', 'tank', 'facility', 'delivery', 'stock'];
+/** Forms that act on a record but start empty, instead of showing what the record holds. */
+const startEmpty = ['Price', 'Void', 'Reopen', 'Rent payment', 'Reset password', 'Reading', 'DIP'];
+/** Forms about the signed-in person or a new shift, which have no record to point at. */
+const withoutRow = ['Profile', 'Password', 'Open shift'];
 
 function addDays(date: string, days: number) {
   const day = new Date(date + 'T12:00:00Z');
@@ -41,11 +46,13 @@ function addDays(date: string, days: number) {
   return day.toISOString().slice(0, 10);
 }
 
-export function RecordDialog({ dialog, db, full, account, organizationId, sites, onSave, onSaved, onClose }: Props) {
+export function RecordDialog({ dialog, db, full, account, organizationId, sites, onSave, onPassword, onSaved, onWelcome, onClose }: Props) {
   const { kind, expenseShift } = dialog;
   const row: Row = dialog.row || {};
   const manager = isManager(account);
-  const [values, setValues] = useState<Row>(row);
+  const [values, setValues] = useState<Row>(startEmpty.includes(kind) ? {} : row);
+  // Sent with the form, so pressing Save again after a dropped connection cannot add the same record twice.
+  const [newId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -54,6 +61,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   const atSite = (table: string): Row[] => db[table].filter((r: Row) => r.site === site && r.status !== 'Inactive');
   const shift = db.shifts.find((s: Row) => s.site === site && s.status === 'Open');
   const used = hasHistory(db, row.id);
+  const fixedSite = !!row.id && ['Customer', 'Account', 'Facility', 'Nozzle'].includes(kind);
 
   function change(key: string, value: string) {
     setValues((current) => {
@@ -92,7 +100,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     );
   }
   const fixed = (label: string, value: string) => <label className="field">{label}<input readOnly value={value} /></label>;
-  const siteField = () => manager || expenseShift || used ? fixed('Site', used ? row.site : site) : select('Site', 'site', sites, site);
+  const siteField = () => manager || expenseShift || fixedSite ? fixed('Site', fixedSite ? row.site : site) : select('Site', 'site', sites, site);
   const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], 'This site has no active account. Add one under Accounts first.');
   const customerField = () => select('Customer', 'customer', atSite('customers').map((c) => ({ id: c.id, name: c.name })), row.customer, 'This site has no customers yet.');
   const notes = field('Notes', 'notes', 'text', '', { optional: true });
@@ -114,9 +122,13 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || 'Nozzle') + ' · ' + product(r.product).name + ' · ' + number(liters(r)) + ' L' })), '', 'Record a meter reading in this shift first.')}
         {field('Litres', 'qty', 'number')}{reference}{notes}</>;
     }
-    if (type === 'Fuel Stock Receipt') return <>{siteField()}{typeField}{field('Supplier', 'party')}{select('Tank', 'tank', tankOptions)}
-      {field('Litres received', 'qty', 'number')}{field('Purchase price per litre (PKR)', 'rate', 'number')}
-      <div className="form-summary">Total: {money(Number(values.qty || 0) * Number(values.rate || 0))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
+    if (type === 'Fuel Stock Receipt') {
+      const deliveries = unbilledDeliveries(db, site), delivery = deliveries.find((r) => r.id === values.delivery);
+      const waiting = deliveries.map((r) => ({ id: r.id, name: `${formatDate(r.date)} · ${r.productName} · ${number(r.qty)} L into ${r.tankName}` }));
+      return <>{siteField()}{typeField}{select('Delivery', 'delivery', [...waiting, { id: 'new', name: 'Not received yet, add to stock now' }], waiting.length ? '' : 'new')}
+        {field('Supplier', 'party')}{!delivery && <>{select('Tank', 'tank', tankOptions)}{field('Litres received', 'qty', 'number')}</>}{field('Purchase price per litre (PKR)', 'rate', 'number')}
+        <div className="form-summary">Total: {money(Number(delivery?.qty ?? values.qty ?? 0) * Number(values.rate || 0))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
+    }
     return <>{siteField()}{typeField}
       {type === 'Customer Payment' ? customerField() : field(type === 'Supplier Payment' ? 'Supplier' : type === 'Expense' ? 'What was it for?' : 'Description', 'party')}
       {field('Amount (PKR)', 'amount', 'number')}{payment()}{type === 'Transfer' && accountField('Move to account', 'destination')}{reference}{notes}</>;
@@ -133,7 +145,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       {row.id ? fixed('Organization', full.organizations.find((o: Row) => o.id === row.organizationId)?.name || '—') : select('Organization', 'organizationId', organizations.map((o) => ({ id: o.id, name: o.name })), chosen)}
       {role === 'Operation Manager' && select('Site', 'site', siteNames, row.site)}
       {row.id && select('Status', 'status', ['Active', 'Inactive'], row.status)}
-      {field(row.id ? 'New password' : 'Password', 'password', 'password', '', { optional: !!row.id, hint: row.id ? 'Leave this blank to keep the current password.' : 'At least 8 characters.' })}</>;
+      {row.id ? field('New password', 'password', 'password', '', { optional: true, hint: 'Leave this blank to keep the current password.' })
+        : <p className="helper">They get an email with a private link to choose their own password.</p>}</>;
   }
 
   function priceFields() {
@@ -169,12 +182,14 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Profile': return <>{field('Full name', 'name')}{field('Email', 'email', 'email')}{field('Phone', 'phone', 'tel', '', { optional: true })}</>;
       case 'Password': return <>{field('Current password', 'current', 'password')}{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}</>;
       case 'Reset password': return <><div className="form-summary"><strong>{row.name}</strong><p>{row.email}</p></div>{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}
-        <p className="helper">The old password stops working. Tell {row.name} the new one yourself.</p></>;
+        <p className="helper">The old password stops working. Tell {row.name} the new one yourself.</p>
+        {isSuperAdmin(account) && row.status === 'Active' && <p className="helper">Not signed in yet? <button type="button" className="text-button" onClick={() => onWelcome(row.id)}>Send the welcome email again</button></p>}</>;
       case 'Product': {
-        const lubricant = (values.category || 'Fuel') === 'Lubricant';
-        return <>{field('Product name', 'name')}{field('Product code', 'code')}{used ? fixed('Category', row.category) : select('Category', 'category', ['Fuel', 'Lubricant'], 'Fuel')}
+        const lubricant = row.id ? row.category === 'Lubricant' : values.type === 'Lubricant';
+        return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', row.fuelType || row.category) : select('Type', 'type', ['Petrol', 'Diesel', 'Lubricant'], 'Petrol')}
           {row.id ? <div className="form-summary">Price: {money(row.price)}. Use Change price to update it.</div> : field('Selling price (PKR)', 'price', 'number')}
-          {lubricant && <>{field('Brand', 'brand')}{field('Pack size', 'pack')}{field('Packs in stock', 'stock', 'number', 0, { whole: true })}</>}{notes}</>;
+          {lubricant && <>{field('Brand', 'brand', 'text', '', { optional: true })}{field('Pack size', 'pack')}{!!sites.length && <>{select('Stock at site', 'site', sites, site)}
+            {field('Packs in stock', 'stock', 'number', siteStock(row, site), { whole: true, hint: row.id ? 'A different number is saved as a stock correction.' : undefined })}</>}</>}{notes}</>;
       }
       case 'Customer': return <>{field('Company or customer name', 'name')}{field('Contact person', 'contact')}{field('Phone', 'phone', 'tel')}{siteField()}
         {field('Credit limit (PKR)', 'limit', 'number', 500000)}{!row.id && field('Amount already owed (PKR)', 'opening', 'number', 0)}{field('Days to pay', 'terms', 'number', 30, { whole: true })}{notes}</>;
@@ -196,7 +211,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Sale': {
         const chosen = product(values.product);
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');
-        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: `${p.name} · ${p.pack || 'pack'} · ${p.stock} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
+        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: `${p.name} · ${p.pack || 'pack'} · ${siteStock(p, site)} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
           {chosen.id && <div className="form-summary">Total: {money(chosen.price * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }
@@ -216,12 +231,17 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     setSaving(true);
     setError('');
     try {
-      const entered = Object.fromEntries(new FormData(event.currentTarget));
-      const { next, record, action } = await applyForm({ kind, db, full, account, organizationId, row, site, expenseShift, values: { ...values, ...entered } });
-      onSave(next, action);
-      onSaved(kind, record);
+      const entered = Object.fromEntries(new FormData(event.currentTarget)) as Row;
+      if ('confirm' in entered && entered.password !== entered.confirm) throw Error('The two new passwords do not match.');
+      if (kind === 'Password') {
+        await onPassword(entered.current, entered.password);
+        return onSaved(kind, account.id, false);
+      }
+      // A vehicle is added to its customer.
+      const target = withoutRow.includes(kind) ? undefined : kind === 'Vehicle' ? row.customer : row.id;
+      const id = await onSave(kind, { site, ...entered, confirm: undefined, row: target, newId, expenseShift, ...(kind === 'Product' && { stockWas: siteStock(row, site) }) });
+      onSaved(kind, id, !target);
     } catch (problem) {
-      if (!(problem instanceof FormProblem)) console.error(problem);
       setError((problem as Error).message || 'This could not be saved. Try again.');
       setSaving(false);
     }

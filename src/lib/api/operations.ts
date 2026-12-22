@@ -1,73 +1,60 @@
-import {siteStock} from './manager';
 import { liters, type Row } from './model';
 
-export function fuelKind(product: Row) {
-  if (product.category === 'Lubricant') return 'Receive Lubricants';
-  return /diesel|\b(hsd|lsd|ldo)\b/i.test(product.name + ' ' + product.code) ? 'Receive Diesel' : 'Receive Petrol';
-}
+export const fuelKind = (product: Row) => 'Receive ' + (product.category === 'Lubricant' ? 'Lubricants' : product.fuelType);
+
 export function shiftOrder(a: Row, b: Row) {
-  return b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || '')) || String(b.end || '').localeCompare(String(a.end || ''));
+  return b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || ''));
 }
+
 export function lastOperatingDay(shifts: Row[], site: string) {
-  const closed = shifts.filter(s => s.status === 'Closed' && (site === 'All Sites' || s.site === site));
-  const date = closed.reduce((latest, s) => s.date > latest ? s.date : latest, '');
-  return {date, ids: new Set(closed.filter(s => s.date === date).map(s => s.id))};
+  const closed = shifts.filter((s) => s.status === 'Closed' && (site === 'All Sites' || s.site === site));
+  const date = closed.reduce((latest, s) => (s.date > latest ? s.date : latest), '');
+  return { date, ids: new Set(closed.filter((s) => s.date === date).map((s) => s.id)) };
 }
-export function receivedLitres(db: Row, tank: string, shift?: string) {
-  return [...db.transactions.filter((r: Row) => r.type === 'Fuel Stock Receipt'), ...(db.receipts || [])]
-    .filter(r => r.tank === tank && r.shift === shift && r.status !== 'Void')
-    .reduce((sum, r) => sum + Number(r.qty), 0);
-}
+
+/** Packs of a lubricant at one site. */
+export const siteStock = (product: Row, site: string): number => product.stockBySite?.[site] ?? 0;
+
+/** Fuel deliveries still waiting for their bill. */
+export const unbilledDeliveries = (db: Row, site: string): Row[] =>
+  db.receipts.filter((r: Row) => r.site === site && r.tank && !r.billed && r.status !== 'Void' && r.qty > 0);
+
 /** Opening stock, receipts, sales and the measured dip for the tank's open (or latest) shift. */
 export function tankLevels(db: Row, tank: Row) {
   const shift = db.shifts.find((s: Row) => s.site === tank.site && s.status === 'Open') || db.shifts.find((s: Row) => s.site === tank.site);
-  const sold = db.meters.filter((m: Row) => m.shift === shift?.id && m.tank === tank.id).reduce((n: number, r: Row) => n + liters(r), 0);
-  const receipts = receivedLitres(db, tank.id, shift?.id);
-  const expected = Number(tank.opening) + receipts - sold;
+  const inShift = (rows: Row[]) => rows.filter((r) => r.tank === tank.id && r.shift === shift?.id && r.status !== 'Void');
+  const sold = inShift(db.meters).reduce((n, r) => n + liters(r), 0);
+  const receipts = inShift(db.receipts).reduce((n, r) => n + r.qty, 0);
+  const expected = tank.opening + receipts - sold;
   const physical: number | undefined = shift?.dips?.[tank.id];
   return { shift, sold, receipts, expected, physical, variance: physical == null ? null : physical - expected };
 }
+
+/** What still has to be recorded before a shift can close. */
+export function closingChecklist(db: Row, shift: Row) {
+  const inUse = (r: Row) => r.site === shift.site && r.status !== 'Inactive';
+  return {
+    nozzles: db.nozzles.filter(inUse).map((n: Row) => ({ id: n.id, name: n.name, done: !!db.meters.filter((r: Row) => r.nozzle === n.id && r.shift === shift.id).at(-1)?.final })) as { id: string; name: string; done: boolean }[],
+    tanks: db.tanks.filter(inUse).map((t: Row) => ({ id: t.id, name: t.name, done: shift.dips?.[t.id] != null })) as { id: string; name: string; done: boolean }[],
+  };
+}
+
+/** True once a tank or nozzle has records behind it, so its site, fuel and opening figure can no longer change. */
+export function hasHistory(db: Row, id?: string) {
+  if (!id) return false;
+  return [db.nozzles, db.meters, db.receipts].some((rows: Row[]) => rows.some((r) => r.nozzle === id || r.tank === id))
+    || db.shifts.some((s: Row) => Object.hasOwn(s.dips, id));
+}
+
+/** The same sum the database does when a delivery is saved. */
 export function fuelReceiptAmounts(productQty: number, requiredDip: number, actualDip: number, orderQty: number) {
-  if (![productQty,requiredDip,actualDip,orderQty].every(Number.isFinite) || productQty<=0 || requiredDip<=0 || actualDip<0 || orderQty<=0) {
-    throw Error('Enter positive product quantity, order quantity and required dip. Actual dip must be zero or greater.');
-  }
-  const qty=productQty/requiredDip*actualDip;
-  return {dipDifference:actualDip-requiredDip,qty,shortageExcess:qty-orderQty};
+  if (![productQty, requiredDip, actualDip, orderQty].every(Number.isFinite) || productQty <= 0 || requiredDip <= 0 || actualDip < 0 || orderQty <= 0) return null;
+  const qty = Math.round(((productQty * actualDip) / requiredDip) * 1000) / 1000;
+  return { dipDifference: actualDip - requiredDip, qty, shortageExcess: qty - orderQty };
 }
-export function postReceipt(db: Row, entry: Row) {
-  if (db.receipts?.some((r:Row)=>r.id===entry.id)) return db;
-  if (entry.kind!=='Receive Lubricants') {
-    if (!entry.vehicleNumber?.trim() || !entry.orderRef?.trim() || !entry.invoiceNumber?.trim() || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.arrivalTime||'') || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(entry.dipTime||'')) {
-      throw Error('Enter vehicle, order and invoice numbers, arrival time and dip time.');
-    }
-    entry={...entry,...fuelReceiptAmounts(entry.productQty,entry.requiredDip,entry.actualDip,entry.orderQty)};
-  }
-  const product = db.products.find((p: Row) => p.id === entry.product && p.status === 'Active');
-  if (!product || fuelKind(product) !== entry.kind) throw Error('Choose an active product for this receipt.');
-  if (!entry.date) throw Error('Enter the receiving date.');
-  if (entry.kind==='Receive Lubricants' && (!entry.party || !entry.reference)) throw Error('Enter the supplier and delivery reference.');
-  if (!(Number.isFinite(entry.qty) && entry.qty >= 0)) throw Error('Enter the quantity actually received.');
-  const shift = db.shifts.find((s: Row) => s.site === entry.site && s.status === 'Open');
-  if (!shift) throw Error('Open a shift for this site before receiving stock.');
-  const pack = entry.kind === 'Receive Lubricants';
-  const tank = db.tanks.find((t: Row) => t.site === entry.site && t.id === entry.tank && t.product === product.id && t.status !== 'Inactive');
-  if (pack && !Number.isSafeInteger(entry.qty)) throw Error('Enter a whole number of packs.');
-  if (!pack) {
-    if (!tank) throw Error('Choose a matching destination tank.');
-    if (tankLevels(db, tank).expected + entry.qty > tank.capacity) throw Error('The quantity exceeds the available tank capacity.');
-  }
-  const next = structuredClone(db);
-  next.receipts ??= [];
-  if (next.receipts.some((r: Row) => r.id === entry.id)) return next;
-  next.receipts.unshift({ ...entry, organizationId: entry.organizationId || shift.organizationId, shift: shift.id, businessDate: shift.date, productName: product.name, pack: pack ? product.pack : '', tankName: tank?.name, status: 'Posted' });
-  if (pack) {
-    const item=next.products.find((p:Row)=>p.id===product.id);
-    item.stock=Number(product.stock||0)+entry.qty;
-    item.stockBySite={...item.stockBySite,[entry.site]:siteStock(db,entry.site,item.id)+entry.qty};
-  }
-  return next;
-}
+
 export function allocation(total: number, credit: number, card: number, own: number) {
-  const cash = total - credit - card - own;
-  return { cash, valid: [credit,card,own,cash].every(n => Number.isFinite(n) && n >= 0) };
+  // Litres have three decimals. Rounding there removes the tiny errors computers make when subtracting.
+  const cash = Math.round((total - credit - card - own) * 1000) / 1000;
+  return { cash, valid: [credit, card, own, cash].every((n) => Number.isFinite(n) && n >= 0) };
 }

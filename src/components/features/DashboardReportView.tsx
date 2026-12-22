@@ -4,7 +4,7 @@ import {Row} from '@/lib/api/model';
 import {reportData} from '@/lib/api/dashboardReport';
 import {formatDate,formatRange,plural} from '@/lib/utils';
 function ReportEmpty({kind}:{kind:string}){return <div className="report-empty" role="status"><strong>No {kind}</strong><p>Nothing was recorded for these dates.</p></div>}
-const numeric=(value:number|undefined)=>value==null?'—':value.toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});
+const numeric=(value:number|undefined)=>value==null?'—':value.toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:7});
 export function DashboardReport({db,site,from,to,shiftIds}:{db:Row,site:string,from:string,to:string,shiftIds?:Set<string>}) {
  const invalid=from>to||(!shiftIds&&(!from||!to));
  const {rows,expenses}=reportData(db,site,from,to,shiftIds);
@@ -19,6 +19,6 @@ export function DashboardReport({db,site,from,to,shiftIds}:{db:Row,site:string,f
  </section>
  <section className="panel dashboard-report expense-card" aria-label="Expenses">
  <div className="panel-head report-card-heading"><div className="report-card-title"><span className="report-card-icon"><Receipt size={22}/></span><div><h2>Expenses</h2><p>{site} · {dateLabel} · {expenses.length} {expenses.length===1?'entry':'entries'}</p></div></div><div className="report-expense-total"><span>Total</span><strong>Rs {numeric(expenses.reduce((n:number,r:Row)=>n+Number(r.amount),0))}</strong></div></div>
- {expenses.length?<><div className="table-scroll"><table><thead><tr>{['BUSINESS DATE / SHIFT','DESCRIPTION','SITE','PAYMENT / ACCOUNT','REFERENCE','AMOUNT'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{expenses.map((r:Row)=><tr key={r.id}><td>{formatDate(r.businessDate)}<small>{r.shift}</small></td><td><strong>{r.party||r.description||'Expense'}</strong><small>{r.type}</small>{r.notes&&<small>{r.notes}</small>}</td><td>{r.site}</td><td>{r.method||'—'}<small>{r.accountName}</small></td><td>{r.reference||'—'}</td><td>Rs {numeric(Number(r.amount))}</td></tr>)}</tbody></table></div><p className="meter-note">Voided expenses are left out.</p></>:<ReportEmpty kind="expenses"/>}
+ {expenses.length?<><div className="table-scroll"><table><thead><tr>{['BUSINESS DATE','DESCRIPTION','SITE','PAYMENT / ACCOUNT','REFERENCE','AMOUNT'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{expenses.map((r:Row)=><tr key={r.id}><td>{formatDate(r.businessDate)}</td><td><strong>{r.party||r.description||'Expense'}</strong><small>{r.type}</small>{r.notes&&<small>{r.notes}</small>}</td><td>{r.site}</td><td>{r.method||'—'}<small>{r.accountName}</small></td><td>{r.reference||'—'}</td><td>Rs {numeric(Number(r.amount))}</td></tr>)}</tbody></table></div><p className="meter-note">Voided expenses are left out.</p></>:<ReportEmpty kind="expenses"/>}
  </section></div>;
 }

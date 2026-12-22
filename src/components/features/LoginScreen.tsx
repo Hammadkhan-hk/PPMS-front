@@ -1,25 +1,24 @@
 import { useState } from 'react';
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
-import type { Row } from '@/lib/api/model';
-import { createCredential, passwordMatches } from '@/lib/api/passwords';
-import { resolveSessionUser } from '@/lib/api/roles';
 import { StationArt } from './StationArt';
 
 type Props = {
-  workspace: Row;
   theme: string;
   themeSwitch: React.ReactNode;
-  onSignIn: (userId: string) => void;
-  onPasswordCreated: (userId: string, credential: Row) => void;
+  /** Throws when the email or password is wrong, or the account is switched off. */
+  onSignIn: (email: string, password: string) => Promise<void>;
+  /** Set when the page was opened from a welcome email. Throws when the link no longer works. */
+  onChoosePassword?: (password: string) => Promise<void>;
+  onCancel: () => void;
 };
 
-function PasswordField({ id, label, autoComplete }: { id: string; label: string; autoComplete: string }) {
+function PasswordField({ id, label, autoComplete, minLength }: { id: string; label: string; autoComplete: string; minLength?: number }) {
   const [visible, setVisible] = useState(false);
   return <>
     <label className="field" htmlFor={id}>{label}</label>
     <div className="login-input">
       <LockKeyhole size={19} aria-hidden="true" />
-      <input id={id} name={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} minLength={autoComplete === 'new-password' ? 8 : undefined} required />
+      <input id={id} name={id} type={visible ? 'text' : 'password'} autoComplete={autoComplete} minLength={minLength} required />
       <button type="button" className="login-password-toggle" aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} onClick={() => setVisible(!visible)}>
         {visible ? <EyeOff size={19} /> : <Eye size={19} />}
       </button>
@@ -27,30 +26,9 @@ function PasswordField({ id, label, autoComplete }: { id: string; label: string;
   </>;
 }
 
-export function LoginScreen({ workspace, theme, themeSwitch, onSignIn, onPasswordCreated }: Props) {
+export function LoginScreen({ theme, themeSwitch, onSignIn, onChoosePassword, onCancel }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const superAdmin = workspace.users.find((user: Row) => user.role === 'SuperAdmin');
-  const firstRun = !!superAdmin && !superAdmin.credential;
-
-  async function signIn(form: FormData) {
-    const email = String(form.get('email')).trim().toLowerCase();
-    // Older data can hold two accounts with one email, so the password decides which one it is.
-    const matches: Row[] = workspace.users.filter((user: Row) => user.email?.toLowerCase() === email);
-    for (const user of matches) {
-      if (!(await passwordMatches(String(form.get('password')), user.credential))) continue;
-      if (!resolveSessionUser(workspace, user.id)) throw Error('This account or its organization is inactive. Ask your administrator to activate it.');
-      return onSignIn(user.id);
-    }
-    if (matches.length && matches.every((user) => !user.credential)) throw Error('This account has no password yet. Ask your administrator to set one.');
-    throw Error('The email or password is not correct.');
-  }
-
-  async function createPassword(form: FormData) {
-    if (form.get('password') !== form.get('confirm')) throw Error('The two passwords do not match.');
-    onPasswordCreated(superAdmin.id, await createCredential(String(form.get('password'))));
-    onSignIn(superAdmin.id);
-  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +36,10 @@ export function LoginScreen({ workspace, theme, themeSwitch, onSignIn, onPasswor
     setBusy(true);
     setError('');
     try {
-      await (firstRun ? createPassword(form) : signIn(form));
+      const password = String(form.get('password'));
+      if (!onChoosePassword) await onSignIn(String(form.get('email')).trim(), password);
+      else if (password === form.get('confirm')) await onChoosePassword(password);
+      else throw Error('The two passwords do not match.');
     } catch (problem) {
       setError((problem as Error).message);
       setBusy(false);
@@ -79,21 +60,23 @@ export function LoginScreen({ workspace, theme, themeSwitch, onSignIn, onPasswor
         <div className="login-theme">{themeSwitch}</div>
         <div className="login-form-wrap">
           <div className="login-form-logo"><img src={theme === 'dark' ? '/brand/PPMS-mint.svg' : '/brand/PPMS-petrol.svg'} alt="PPMS" width="140" /></div>
-          <h1>{firstRun ? 'Set the SuperAdmin password' : 'Sign in'}</h1>
-          <p className="login-intro">{firstRun ? `This is the password for ${superAdmin.email}, the account that can see and change everything. Keep it safe, because nobody else can reset it.` : 'Use the email and password your administrator gave you.'}</p>
-          <form aria-busy={busy} onSubmit={submit} key={firstRun ? 'setup' : 'sign-in'}>
-            {firstRun ? <>
-              <PasswordField id="password" label="New password (at least 8 characters)" autoComplete="new-password" />
-              <PasswordField id="confirm" label="New password again" autoComplete="new-password" />
+          <h1>{onChoosePassword ? 'Choose your password' : 'Sign in'}</h1>
+          <p className="login-intro">{onChoosePassword ? 'Welcome to PPMS. You will use this password with your email each time you sign in.' : 'Use your email and password.'}</p>
+          <form aria-busy={busy} onSubmit={submit}>
+            {onChoosePassword ? <>
+              <PasswordField key="new" id="password" label="New password (at least 8 characters)" autoComplete="new-password" minLength={8} />
+              <PasswordField id="confirm" label="New password again" autoComplete="new-password" minLength={8} />
             </> : <>
               <label className="field" htmlFor="email">Email</label>
               <div className="login-input"><Mail size={19} aria-hidden="true" /><input id="email" name="email" type="email" autoComplete="username" required /></div>
               <PasswordField id="password" label="Password" autoComplete="current-password" />
             </>}
             {error && <p role="alert" className="form-error">{error}</p>}
-            <button className="button primary full login-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : firstRun ? 'Save and sign in' : 'Sign in'}</button>
+            <button className="button primary full login-submit" type="submit" disabled={busy}>{busy ? 'Please wait…' : onChoosePassword ? 'Save and sign in' : 'Sign in'}</button>
           </form>
-          {!firstRun && <p className="login-local-note">Forgot your password? Ask your administrator to set a new one.</p>}
+          {onChoosePassword
+            ? <p className="login-local-note">Already have a password? <button type="button" className="text-button" onClick={onCancel}>Sign in</button></p>
+            : <p className="login-local-note">Forgot your password? Ask your administrator to set a new one.</p>}
         </div>
       </section>
     </main>

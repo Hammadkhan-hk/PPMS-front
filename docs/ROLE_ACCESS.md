@@ -30,9 +30,12 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 
 - "Full" means add, edit and turn off. Posted entries are voided and stay on record.
 - Only a tank with no nozzle and no past records can be deleted. Every other tank, and every nozzle, can be turned off, so old reports stay correct.
+- A new user chooses their own password from a welcome email. Only the Super Admin can send it, and only until the person has signed in.
 - Everyone changes their own password from My profile. The Super Admin can set a password for anyone else. An Admin can do it only for Operation Managers in their own organization, and cannot add users or change their name, email, role or site.
 - An inactive user cannot sign in. Neither can anyone in an inactive organization.
 
-## What these limits do not protect against
+## How the limits are enforced
 
-The app checks these rules when it shows a screen, when a form is submitted and again when data is saved. All three checks run in the browser, and the data is stored in that browser. Someone who knows how to use browser developer tools can get around them. Real protection needs server sign-in and a database with its own access rules, which is separate future work (see `docs/SRS.md`).
+Supabase checks who is signed in, and the database applies these rules to every read and every save (since 22 December 2026). Going around the app, for example with browser developer tools, does not get past them. The checks in `src/lib/api/permissions.ts` only decide what the screens show, so keep them matching the `access` and `saving` migrations.
+
+Anyone who can open the Supabase project itself can see and change everything, so keep that access to a few people.

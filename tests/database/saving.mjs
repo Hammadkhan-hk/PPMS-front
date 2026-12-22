@@ -1,0 +1,238 @@
+// Works through a few days at two stations as each role, through save() and workspace() only, and checks every rule on the way.
+// Run on a freshly built local database. See docs/database/DESIGN.md.
+import pg from 'pg';
+import { randomUUID as uuid } from 'node:crypto';
+import { mkdtemp } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+pg.types.setTypeParser(1700, Number);
+if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DB || '')) throw new Error('These tests write records. Set DB to a local test database, never the live one.');
+const client = new pg.Client(process.env.DB); await client.connect();
+const q = async (sql, v) => (await client.query(sql, v)).rows;
+let pass = 0; const failed = [];
+const note = (ok, name, extra) => { if (ok) pass++; else { failed.push(name); console.log('FAILED', name, '::', extra); } };
+const eq = (a, b, name) => note(JSON.stringify(a) === JSON.stringify(b), name, `got ${JSON.stringify(a)}, wanted ${JSON.stringify(b)}`);
+async function as(who, sql, v) {
+  await q('begin');
+  try {
+    await q("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: who, role: 'authenticated' })]);
+    await q(who ? 'set local role authenticated' : 'set local role anon');
+    const r = await q(sql, v); await q('commit'); return r;
+  } catch (e) { await q('rollback'); throw e; }
+}
+const save = async (who, kind, entry) => (await as(who, 'select public.save($1,$2) as id', [kind, entry]))[0].id;
+const ok = async (who, name, kind, entry) => { try { const id = await save(who, kind, entry); pass++; return id; } catch (e) { note(false, name, e.message); } };
+const no = async (who, name, kind, entry, match) => { try { await save(who, kind, entry); note(false, 'refuses ' + name, 'was saved'); } catch (e) { note(match.test(e.message), 'refuses ' + name, e.message); } };
+const ws = async (who, org = null) => (await as(who, 'select public.workspace($1) as w', [org]))[0].w;
+const login = async (email) => (await q(`insert into auth.users(id,email,raw_app_meta_data,aud,role) values (gen_random_uuid(),$1,'{"ppms":true}','authenticated','authenticated') returning id`, [email]))[0].id;
+const day = (n) => new Date(Date.now() + 5 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+const forbidden = /cannot do this|not found at your site|cannot add this type|permission denied/;
+
+// People -------------------------------------------------------------------------------------------------------------
+const SUPER = await login('super@x.pk');
+await q("insert into profiles(id,role,full_name,email) values ($1,'super_admin','Super','super@x.pk')", [SUPER]);
+const A = await ok(SUPER, 'add organization', 'Organization', { name: 'Alpha', siteName: 'North' });
+const B = await ok(SUPER, 'add second organization', 'Organization', { name: 'Beta', siteName: 'North' });
+await no(SUPER, 'same organization name', 'Organization', { name: 'ALPHA', siteName: 'x' }, /already exists/);
+await ok(SUPER, 'add site', 'Site', { organizationId: A, site: 'South', address: 'Rd', start: '08:00' });
+await no(SUPER, 'same site name', 'Site', { organizationId: A, site: 'south' }, /already exists/);
+const person = async (name, role, org, site) => { const id = await login(name + '@x.pk'); await ok(SUPER, 'add ' + name, 'User', { newId: id, name, role, organizationId: org, site, phone: '1' }); return id; };
+const ADMIN = await person('admin', 'Portal Admin', A), M1 = await person('m1', 'Operation Manager', A, 'North'), M2 = await person('m2', 'Operation Manager', A, 'South'), ADMINB = await person('adminb', 'Portal Admin', B);
+await no(SUPER, 'manager without site', 'User', { newId: uuid(), name: 'x', role: 'Operation Manager', organizationId: A }, /Choose a site/);
+await no(SUPER, 'user with no sign-in', 'User', { newId: uuid(), name: 'x', role: 'Portal Admin', organizationId: A }, /was not made/);
+await no(SUPER, 'another super admin', 'User', { newId: uuid(), name: 'x', role: 'SuperAdmin', organizationId: A }, /Choose a role/);
+for (const [who, n] of [[ADMIN, 'admin'], [M1, 'manager']]) for (const k of ['Organization', 'Site', 'User']) await no(who, `${n} ${k}`, k, { name: 'x', siteName: 'y', site: 'z' }, forbidden);
+await no(ADMIN, 'admin edits a user', 'User', { row: M1, name: 'x' }, forbidden);
+await no(null, 'signed out', 'Profile', { name: 'x' }, /permission denied/);
+await no(await login('nobody@x.pk'), 'sign-in with no profile', 'Profile', { name: 'x' }, forbidden);
+
+// Nobody writes to a table directly --------------------------------------------------------------------------------------
+const tables = (await q("select tablename t from pg_tables where schemaname='public'")).map((r) => r.t);
+for (const t of tables) for (const who of [SUPER, ADMIN, M1]) for (const sql of [`insert into ${t} default values`, `update ${t} set created_at = now()`, `delete from ${t}`, `truncate ${t}`])
+  try { await as(who, sql); note(false, 'direct ' + sql, 'allowed'); } catch (e) { note(/permission denied/.test(e.message), 'direct ' + sql, e.message); }
+for (const t of [...tables, 'account_balances', 'lubricant_stock']) try { await as(null, `select * from ${t}`); note(false, 'signed out reads ' + t, 'allowed'); } catch (e) { note(/permission denied/.test(e.message), 'anon ' + t, e.message); }
+for (const f of ['private.save_transaction', 'private.fuel_revenue', 'private.tank_used']) {
+  const r = await q("select bool_or(has_function_privilege('authenticated', oid, 'execute')) b from pg_proc where oid::regproc::text = $1", [f]); eq(r[0].b, false, f + ' is not callable');
+}
+
+// Setup ---------------------------------------------------------------------------------------------------------------
+const prod = (who, name, code, type, price, more) => ok(who, 'add ' + name, 'Product', { organizationId: A, name, code, type, price, ...more });
+const PET = await prod(ADMIN, 'Petrol', 'P', 'Petrol', '260.1234'), DSL = await prod(ADMIN, 'Diesel', 'D', 'Diesel', 275), OIL = await prod(ADMIN, 'Oil', 'O', 'Lubricant', 6000.55, { site: 'North', stock: 10, stockWas: 0, pack: '4 L' });
+await no(ADMIN, 'same code', 'Product', { name: 'x', code: 'p', type: 'Petrol', price: 1 }, /code already exists/);
+await no(ADMIN, 'price of zero', 'Product', { name: 'x', code: 'z', type: 'Petrol', price: 0 }, /greater than zero/);
+await no(ADMIN, 'five decimals in a price', 'Product', { name: 'x', code: 'z', type: 'Petrol', price: '1.12345' }, /at most 4 decimal/);
+for (const k of ['Product', 'Price', 'Customer', 'Account', 'Facility', 'Vehicle', 'Reopen', 'Void', 'Reset password']) await no(M1, 'manager ' + k, k, { row: PET, name: 'x' }, forbidden);
+const T1 = await ok(M1, 'manager adds tank', 'Tank', { name: 'T1', product: PET, capacity: 20000, opening: 9000 });
+await no(M1, 'same tank name', 'Tank', { name: 't1', product: PET, capacity: 20000, opening: 0 }, /already has a tank/);
+await no(M1, 'tank of oil', 'Tank', { name: 'T9', product: OIL, capacity: 20000, opening: 0 }, /fuel product/);
+await no(M1, 'stock above capacity', 'Tank', { name: 'T9', product: PET, capacity: 10, opening: 11 }, /fits in the tank/);
+const T2 = await ok(M1, 'diesel tank', 'Tank', { name: 'T2', product: DSL, capacity: 20000, opening: 5000 });
+const T3 = await ok(M2, 'south tank', 'Tank', { name: 'T1', product: PET, capacity: 20000, opening: 1000, site: 'North' });
+eq((await ws(M2)).tanks.map((t) => t.site), ['South'], 'a manager can only add at their own site');
+await no(M1, 'edit of another site tank', 'Tank', { row: T3, name: 'x', product: PET, capacity: 1, opening: 0 }, forbidden);
+await no(ADMINB, 'other organization tank', 'Tank', { row: T1, name: 'x', product: PET, capacity: 1, opening: 0 }, forbidden);
+await ok(M1, 'unused tank can change fuel', 'Tank', { row: T2, name: 'T2', product: DSL, capacity: 21000, opening: 5001 });
+const N1 = await ok(M1, 'nozzle', 'Nozzle', { name: 'N1', tank: T1, opening: 1000 }), N2 = await ok(M1, 'nozzle 2', 'Nozzle', { name: 'N2', tank: T2, opening: 500 }), N3 = await ok(M2, 'south nozzle', 'Nozzle', { name: 'N1', tank: T3, opening: 0 });
+await no(M1, 'nozzle on another site tank', 'Nozzle', { name: 'x', tank: T3, opening: 0 }, /tank at this site/);
+await no(M1, 'deleting a tank in use', 'Delete tank', { row: T1 }, /nozzle or past records/);
+{ const t = await ok(M1, 'spare tank', 'Tank', { name: 'Spare', product: PET, capacity: 5, opening: 0 }); await ok(M1, 'delete spare tank', 'Delete tank', { row: t }); }
+await no(M1, 'tank off while nozzle on', 'Status', { table: 'tanks', row: T1, active: false }, /Turn off the nozzles/);
+const CASH = await ok(ADMIN, 'cash account', 'Account', { site: 'North', name: 'Cash', type: 'Cash', opening: '1000.1234567' }), BANK = await ok(ADMIN, 'bank account', 'Account', { site: 'North', name: 'Bank', type: 'Bank', bank: 'MCB', opening: 0 }), CASHS = await ok(ADMIN, 'south cash', 'Account', { site: 'South', name: 'Cash', type: 'Cash', opening: 0 });
+await no(ADMIN, 'account without a site', 'Account', { name: 'Cash', type: 'Cash', opening: 0 }, /Choose a site/);
+const CUST = await ok(ADMIN, 'customer', 'Customer', { site: 'North', name: 'Truckers', limit: 100000, terms: 30, opening: 500 });
+await ok(ADMIN, 'vehicle', 'Vehicle', { row: CUST, registration: 'ABC-1', type: 'Truck' });
+await no(ADMIN, 'same vehicle', 'Vehicle', { row: CUST, registration: 'abc-1' }, /already registered/);
+const FAC = await ok(ADMIN, 'facility', 'Facility', { site: 'North', name: 'Wash', type: 'Car Wash', tenant: 'Ali', rent: 15000, start: day(-10), end: day(100), due: 5 });
+await no(ADMIN, 'agreement ending first', 'Facility', { site: 'North', name: 'W', start: day(1), end: day(0), due: 5 }, /before it starts/);
+
+// Day one ---------------------------------------------------------------------------------------------------------------
+await no(M1, 'reading with no shift', 'Reading', { row: N1, closing: 1100 }, /Open a shift/);
+await no(M1, 'shift in the future', 'Open shift', { businessDate: day(1) }, /future/);
+const S1 = await ok(M1, 'open shift', 'Open shift', { businessDate: day(-1) });
+await no(M1, 'second open shift', 'Open shift', { businessDate: day(-1) }, /already has an open shift/);
+await no(M1, 'reading below opening', 'Reading', { row: N1, closing: 999, testing: 0 }, /below the opening/);
+await no(M1, 'testing above pumped', 'Reading', { row: N1, closing: 1010, testing: 11 }, /Testing litres/);
+await no(M1, 'more than the tank holds', 'Reading', { row: N1, closing: 10001, testing: 0 }, /more than the 9,000 L left in T1/);
+await no(M1, 'four decimals in litres', 'Reading', { row: N1, closing: '1100.1234', testing: 0 }, /at most 3 decimal/);
+await no(M1, 'reading of another site', 'Reading', { row: N3, closing: 1, testing: 0 }, forbidden);
+const R1 = await ok(M1, 'reading', 'Reading', { row: N1, closing: '1500.555', testing: 5 });
+eq(await save(M1, 'Reading', { row: N1, closing: '1600.5', testing: 5 }), R1, 'a second reading updates the first');
+await no(M1, 'collection by a manager', 'Transaction', { type: 'Fuel Collection', reference: 'x', account: CASH, amount: 1 }, forbidden);
+const sale = { type: 'Customer Credit Fuel Sale', customer: CUST, meter: R1, qty: '100.5', reference: 'CR-1' };
+const CR = await ok(M1, 'credit sale', 'Transaction', sale);
+await no(M1, 'reference used twice', 'Transaction', { ...sale, reference: 'cr-1' }, /reference is already used/);
+await no(M1, 'more litres than the reading', 'Transaction', { ...sale, reference: 'CR-2', qty: 496 }, /up to 495, the amount left/);
+await no(M1, 'over the credit limit', 'Transaction', { ...sale, reference: 'CR-2', qty: 300 }, /credit limit/);
+await no(M1, 'reading below litres on credit', 'Reading', { row: N1, closing: 1050, testing: 0 }, /already sold on credit/);
+{ const id = uuid(), e = { type: 'Expense', reference: 'E-1', account: CASH, amount: '100.1234567', party: 'Tea', newId: id };
+  await ok(M1, 'expense', 'Transaction', e); eq(await save(M1, 'Transaction', e), id, 'the same form sent twice is saved once'); eq((await q("select count(*)::int n from transactions where reference='E-1'"))[0].n, 1, 'one row'); }
+await no(M1, 'expense above the balance', 'Transaction', { type: 'Expense', reference: 'E-2', account: CASH, amount: 901, party: 'x' }, /only has Rs 900/);
+await no(M1, 'expense from another site account', 'Transaction', { type: 'Expense', reference: 'E-2', account: CASHS, amount: 1 }, /active account at this site/);
+await no(M1, 'expense for an old shift', 'Transaction', { expenseShift: uuid(), reference: 'E-2', account: CASH, amount: 1 }, /no longer open/);
+const revenue = 595.5 * 260.1234, credit = 100.5 * 260.1234;
+await no(ADMIN, 'collection above fuel revenue', 'Transaction', { site: 'North', type: 'Fuel Collection', reference: 'F-1', account: CASH, amount: (revenue - credit + 0.001).toFixed(4) }, /fuel revenue/);
+const FC = await ok(ADMIN, 'collection of exactly what is left', 'Transaction', { site: 'North', type: 'Fuel Collection', reference: 'F-1', account: CASH, amount: (revenue - credit).toFixed(4) });
+await no(M1, 'reading below money collected', 'Reading', { row: N1, closing: 1500, testing: 0 }, /already recorded from this shift/);
+await no(M1, 'payment above what is owed', 'Transaction', { type: 'Customer Payment', reference: 'P-1', account: CASH, customer: CUST, amount: 26643 }, /The customer owes Rs 26,642\.4017/);
+await ok(M1, 'customer payment', 'Transaction', { type: 'Customer Payment', reference: 'P-1', account: CASH, customer: CUST, amount: 500 });
+await no(ADMIN, 'transfer to the same account', 'Transaction', { site: 'North', type: 'Transfer', reference: 'TR', account: CASH, destination: CASH, amount: 5 }, /two different accounts/);
+await ok(ADMIN, 'transfer', 'Transaction', { site: 'North', type: 'Transfer', reference: 'TR', account: CASH, destination: BANK, amount: 5000 });
+await no(ADMIN, 'supplier payment with nothing owed', 'Transaction', { site: 'North', type: 'Supplier Payment', reference: 'SP', account: BANK, party: 'PSO', amount: 5 }, /no unpaid credit/);
+// Deliveries
+const del = { product: PET, tank: T1, date: day(-1), vehicleNumber: 'TL', orderRef: 'O1', invoiceNumber: 'I1', arrivalTime: '10:00', dipTime: '10:30', productQty: 5000, requiredDip: 1550, actualDip: 1546, orderQty: 5000 };
+const D1 = await ok(M1, 'fuel delivery', 'Receipt', del);
+await no(M1, 'delivery above capacity', 'Receipt', { ...del, productQty: 9000, actualDip: 1550 }, /capacity/);
+await no(M1, 'delivery with no times', 'Receipt', { ...del, dipTime: '' }, /dip time/);
+await no(M1, 'delivery into the wrong tank', 'Receipt', { ...del, tank: T2 }, /matching destination/);
+await no(ADMIN, 'purchase above the balance', 'Transaction', { site: 'North', type: 'Fuel Stock Receipt', reference: 'B-1', party: 'PSO', delivery: D1, rate: 250, account: BANK, method: 'Bank' }, /only has Rs 5,000/);
+await ok(ADMIN, 'bill for a delivery', 'Transaction', { site: 'North', type: 'Fuel Stock Receipt', reference: 'B-1', party: 'PSO', delivery: D1, rate: '250.5', method: 'Credit' });
+await no(ADMIN, 'second bill for it', 'Transaction', { site: 'North', type: 'Fuel Stock Receipt', reference: 'B-2', party: 'PSO', delivery: D1, rate: 250, method: 'Credit' }, /no bill yet/);
+const B3 = await ok(ADMIN, 'purchase with its own delivery', 'Transaction', { site: 'North', type: 'Fuel Stock Receipt', reference: 'B-3', party: 'pso', tank: T1, qty: 100, rate: 250, method: 'Credit' });
+let w = await ws(ADMIN); eq(w.receipts.filter((r) => r.tank === T1).reduce((n, r) => n + r.qty, 0), 4987.097 + 100, 'a billed delivery adds stock once');
+await ok(ADMIN, 'void purchase', 'Void', { row: B3, notes: 'wrong' });
+w = await ws(ADMIN); eq(w.receipts.filter((r) => r.tank === T1 && r.status !== 'Void').length, 1, 'its delivery is voided with it');
+await no(ADMIN, 'void twice', 'Void', { row: B3, notes: 'again' }, /already voided/);
+await no(ADMIN, 'supplier paid too much', 'Transaction', { site: 'North', type: 'Supplier Payment', reference: 'SP', account: BANK, party: 'PSO', amount: 2000000 }, /You owe this supplier Rs 1,249,267\.7985/);
+await ok(ADMIN, 'supplier payment', 'Transaction', { site: 'North', type: 'Supplier Payment', reference: 'SP', account: BANK, party: 'PSO', amount: 1000 });
+// Lubricants
+await no(M1, 'more packs than in stock', 'Sale', { product: OIL, qty: 11, account: CASH }, /Only 10 in stock/);
+await no(M2, 'packs from another site', 'Sale', { product: OIL, qty: 1, account: CASHS }, /Open a shift/);
+await ok(M1, 'packs received', 'Receipt', { product: OIL, qty: 5, party: 'Zic', reference: 'L1', date: day(-1) });
+await ok(M1, 'lubricant sale', 'Sale', { product: OIL, qty: 2, account: CASH, method: 'Cash' });
+await ok(M1, 'lubricant on credit', 'Sale', { product: OIL, qty: 1, customer: CUST, method: 'Credit' });
+await no(M1, 'half a pack', 'Sale', { product: OIL, qty: 0.5, account: CASH }, /at most 0 decimal/);
+await no(M1, 'lubricant over the limit', 'Sale', { product: OIL, qty: 12, customer: CUST, method: 'Credit' }, /credit limit/);
+await ok(ADMIN, 'stock correction', 'Product', { row: OIL, name: 'Oil', code: 'O', pack: '4 L', site: 'North', stock: 11, stockWas: 12, notes: 'Broken' });
+eq((await ws(M1)).products.find((p) => p.id === OIL).stockBySite, { North: 11 }, 'stock after sale, delivery and correction');
+await no(ADMIN, 'stock below zero', 'Product', { row: OIL, name: 'Oil', code: 'O', site: 'North', stock: 0, stockWas: 50 }, /below zero/);
+// Rent
+const RB = await ok(M1, 'rent bill', 'NFR', { facility: FAC, period: day(0).slice(0, 7), due: day(0), amount: 15000, received: 4000, account: CASH });
+await no(M1, 'same month twice', 'NFR', { facility: FAC, period: day(0).slice(0, 7), amount: 1, received: 0, account: CASH }, /already billed/);
+await no(M1, 'rent above what is owed', 'Rent payment', { row: RB, amount: 11001, account: BANK }, /up to Rs 11,000/);
+await ok(M1, 'rent payment into another account', 'Rent payment', { row: RB, amount: 1000, account: BANK });
+// Price change in an open shift
+await no(ADMIN, 'price change without the meter', 'Price', { row: PET, newprice: 270 }, /Enter the reading for N1/);
+await no(ADMIN, 'price change below the meter', 'Price', { row: PET, newprice: 270, ['snap_' + N1]: 1600 }, /cannot be below/);
+await no(ADMIN, 'price change above the stock', 'Price', { row: PET, newprice: 270, ['snap_' + N1]: 90000 }, /more than the fuel left/);
+await ok(ADMIN, 'price change', 'Price', { row: PET, newprice: 270, ['snap_' + N1]: 1700, notes: 'OGRA' });
+w = await ws(M1); eq(w.meters.filter((m) => m.nozzle === N1).map((m) => [m.opening, m.closing, m.rate, m.final]), [[1000, 1700, 260.1234, true], [1700, 1700, 270, false]], 'readings split at the new price');
+eq(w.priceHistory, [], 'managers do not get price history'); eq(w.users.length, 1, 'managers get only themselves'); eq(w.settings.map((s) => s.name), ['North'], 'managers get only their site');
+eq((await as(M1, 'select * from audit_log')).length, 0, 'managers do not get change history');
+// Closing
+await no(M1, 'close with a reading missing', 'Close shift', { row: S1 }, /final reading/);
+await ok(M1, 'reading at new price', 'Reading', { row: N1, closing: 1800, testing: 0 });
+await ok(M1, 'diesel reading', 'Reading', { row: N2, closing: 700, testing: 10 });
+await no(M1, 'close with a dip missing', 'Close shift', { row: S1 }, /dip for every tank/);
+await no(M1, 'dip far off with no reason', 'DIP', { row: T1, physical: 100 }, /more than 50 L/);
+await no(M1, 'dip above capacity', 'DIP', { row: T1, physical: 20001 }, /more than the tank/);
+await ok(M1, 'dip', 'DIP', { row: T1, physical: 13190 }); await ok(M1, 'diesel dip', 'DIP', { row: T2, physical: 4811 });
+await no(M1, 'split above litres sold', 'Sales split', { row: S1, split: { [PET]: { credit: 700, card: 100, own: 5 } } }, /more than the fuel sold for Petrol/);
+await no(M2, 'split of another site', 'Sales split', { row: S1, split: {} }, forbidden);
+await ok(M1, 'split', 'Sales split', { row: S1, split: { [PET]: { credit: 100, card: 50, own: 5 }, [DSL]: { credit: 0, card: 0, own: 20 } } });
+{ const a = (await ws(M1)).allocations[S1]; eq([a[PET], a[DSL]], [{ card: 50, credit: 100 }, { own: 20, card: 0, credit: 0 }], 'own use follows testing unless changed'); }
+// Figures match the database's own balances
+w = await ws(ADMIN);
+{ const bal = Object.fromEntries((await as(ADMIN, 'select account_id, balance from account_balances')).map((r) => [r.account_id, r.balance]));
+  eq(bal[BANK], 5000 - 1000 + 1000, 'bank balance'); eq(+bal[CASH].toFixed(6), +(1000.1234567 - 100.1234567 + (revenue - credit) + 500 - 5000 + 2 * 6000.55 + 4000).toFixed(6), 'cash balance'); }
+await ok(M1, 'close shift', 'Close shift', { row: S1, notes: 'ok' });
+await no(M1, 'reading in a closed shift', 'Reading', { row: N1, closing: 1900, testing: 0 }, /Open a shift/);
+await no(ADMIN, 'void in a closed shift', 'Void', { row: CR, notes: 'x' }, /Open a shift/);
+await no(M1, 'split in a closed shift', 'Sales split', { row: S1, split: {} }, /shift is closed/);
+// Reopen, then day two
+await no(ADMIN, 'reopen with no reason', 'Reopen', { row: S1 }, /Give a reason/);
+await ok(ADMIN, 'reopen', 'Reopen', { row: S1, notes: 'fix' }); await ok(ADMIN, 'void credit sale', 'Void', { row: CR, notes: 'wrong customer' }); await ok(M1, 'close again', 'Close shift', { row: S1 });
+await no(M1, 'shift before the last one', 'Open shift', { businessDate: day(-2) }, /last shift was for/);
+const S2 = await ok(M1, 'next shift', 'Open shift', { businessDate: day(0) });
+await no(ADMIN, 'reopen an older shift', 'Reopen', { row: S1, notes: 'x' }, /already open/);
+await no(ADMIN, 'void from an older shift', 'Void', { row: FC, notes: 'x' }, /closed/);
+w = await ws(M1);
+eq(w.tanks.map((t) => t.opening), [13190, 4811], 'tanks open from the measured dips'); eq(w.nozzles.map((n) => n.opening), [1800, 700], 'meters carry on');
+await no(M1, 'opening stock of a used tank stays', 'Reading', { row: N1, closing: 1799, testing: 0 }, /below the opening/);
+await ok(M1, 'rename used tank', 'Tank', { row: T1, name: 'Main', product: DSL, capacity: 20000, opening: 1 });
+w = await ws(M1); eq([w.tanks[0].name, w.tanks[0].product, w.tanks[0].opening], ['Main', PET, 13190], 'a used tank keeps its fuel and stock');
+await no(M1, 'capacity below the stock', 'Tank', { row: T1, name: 'Main', product: PET, capacity: 13000, opening: 1 }, /holds more fuel/);
+{ const t = await ok(M1, 'tank added in an open shift', 'Tank', { name: 'New', product: PET, capacity: 100, opening: 50 }); await ok(M1, 'and changed', 'Tank', { row: t, name: 'New', product: DSL, capacity: 100, opening: 60 });
+  eq((await ws(M1)).tanks.at(-1).opening, 60, 'its opening follows'); await ok(M1, 'and deleted', 'Delete tank', { row: t }); }
+// Turning things off
+await no(M1, 'manager turns off a customer', 'Status', { table: 'customers', row: CUST, active: false }, forbidden);
+await no(M1, 'manager turns off a user', 'Status', { table: 'users', row: M1, active: false }, forbidden);
+await no(ADMIN, 'admin turns off themselves', 'Status', { table: 'users', row: ADMIN, active: false }, forbidden);
+await no(ADMINB, 'admin of another organization turns off a manager', 'Status', { table: 'users', row: M1, active: false }, forbidden);
+await no(ADMIN, 'admin turns off the organization', 'Status', { table: 'organizations', row: A, active: false }, forbidden);
+await no(ADMIN, 'made-up table', 'Status', { table: 'audit_log', row: A, active: false }, /not found|cannot do this/);
+await ok(ADMIN, 'nozzle off', 'Status', { table: 'nozzles', row: N2, active: false }); await ok(ADMIN, 'tank off', 'Status', { table: 'tanks', row: T2, active: false });
+await no(ADMIN, 'nozzle on over a tank that is off', 'Status', { table: 'nozzles', row: N2, active: true }, /Turn on the tank/);
+await no(M1, 'reading on a nozzle that is off', 'Reading', { row: N2, closing: 800, testing: 0 }, /Turn on this nozzle/);
+await ok(ADMIN, 'manager off', 'Status', { table: 'users', row: M1, active: false });
+eq(await ws(M1), null, 'a manager who is off sees nothing'); await no(M1, 'a manager who is off saves', 'Profile', { name: 'x' }, forbidden);
+await ok(ADMIN, 'manager on', 'Status', { table: 'users', row: M1, active: true });
+await ok(SUPER, 'organization off', 'Status', { table: 'organizations', row: B, active: false }); eq(await ws(ADMINB), null, 'an organization that is off sees nothing');
+// Accounts and passwords
+await ok(M1, 'own profile', 'Profile', { name: 'Manager One', phone: '2' }); await ok(M1, 'own password noted', 'Password', {});
+const may = async (who, t) => (await as(who, 'select public.may_manage_user($1) m', [t]))[0].m;
+eq([await may(SUPER, null), await may(ADMIN, null), await may(M1, null), await may(ADMIN, M1), await may(ADMIN, ADMIN), await may(M1, M2), await may(SUPER, ADMIN), await may(SUPER, SUPER), await may(ADMINB, M1)], [true, false, false, true, false, false, true, false, false], 'who may manage whom');
+await no(ADMIN, 'admin resets the super admin', 'Reset password', { row: SUPER }, forbidden);
+await no(ADMIN, 'admin resets own as someone else', 'Reset password', { row: ADMINB }, forbidden);
+await q('insert into auth.sessions(id,user_id,created_at,updated_at) values (gen_random_uuid(),$1,now(),now())', [M1]); await ok(ADMIN, 'reset noted', 'Reset password', { row: M1 });
+eq((await q('select count(*)::int n from auth.sessions where user_id=$1', [M1]))[0].n, 0, 'a reset signs the person out everywhere');
+await ok(SUPER, 'move manager', 'User', { row: M2, name: 'M2', phone: '', site: 'North', status: 'Active' }); eq((await ws(M2)).settings[0].name, 'North', 'manager moved');
+w = await ws(SUPER, A); eq([w.organizations.length, w.organizationId, w.accounts.length], [2, A, 3], 'super admin opens an organization');
+eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organization');
+{ const h = await as(ADMIN, 'select distinct organization_id o from audit_log'); eq(h.map((r) => r.o), [A], 'an admin sees only their own history'); }
+// Sign-in guards
+for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])
+  try { await q(sql); note(false, n, 'allowed'); } catch (e) { note(/PPMS/.test(e.message), n, e.message); }
+
+// The figures on screen are worked out in the browser. They must equal the database's own.
+{
+  const out = join(await mkdtemp(join(tmpdir(), 'ppms-figures-')), 'figures.mjs');
+  await build({ stdin: { contents: "export * from './src/lib/api/model'; export * from './src/lib/api/operations';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile: out });
+  const app = await import(pathToFileURL(out));
+  const db = await ws(ADMIN), same = (a, b, name) => note(Math.abs(a - b) < 1e-6, name, `${a} on screen, ${b} in the database`);
+  for (const r of await as(ADMIN, 'select * from account_balances')) same(app.balance(db, db.accounts.find((a) => a.id === r.account_id)), r.balance, 'balance of ' + r.name);
+  for (const r of await as(ADMIN, 'select * from customer_balances')) same(app.outstanding(db, db.customers.find((c) => c.id === r.customer_id)), r.owed, 'owed by ' + r.name);
+  for (const r of await as(ADMIN, 'select * from lubricant_stock')) same(db.products.find((p) => p.id === r.product_id).stock, r.packs, 'packs');
+  for (const t of db.tanks) { const l = app.tankLevels(db, t), r = l.shift && (await as(ADMIN, 'select * from tank_reconciliation where tank_id=$1 and shift_id=$2', [t.id, l.shift.id]))[0]; if (r) same(l.expected, r.expected_litres, 'expected stock of ' + t.name); }
+}
+
+console.log(`${pass} passed, ${failed.length} failed`);
+await client.end(); process.exit(failed.length ? 1 : 0);
