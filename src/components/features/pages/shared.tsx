@@ -1,5 +1,5 @@
 import { CalendarDays, Download, Eye, Pencil, Plus, Power, Search } from 'lucide-react';
-import type { Row } from '@/lib/api/model';
+import { number, type Row } from '@/lib/api/model';
 import { canUse } from '@/lib/api/permissions';
 import type { FormDialog } from '../RecordDialog';
 import { Badge } from '@/components/ui/Display';
@@ -95,5 +95,13 @@ export function RowActions({ page, row, kind, table, canDisable, children }: { p
 
 export function TwoLines({ main, small }: { main: React.ReactNode; small?: React.ReactNode }) {
   return <><strong>{main}</strong>{small && <small className="block muted">{small}</small>}</>;
+}
+/** Dip against expected stock: green for a gain, red for a loss. */
+export function GainLoss({ litres, banner }: { litres: number; banner?: boolean }) {
+  // Litres have three decimals. Rounding there removes the tiny errors computers make when subtracting.
+  const value = Math.round(litres * 1000) / 1000 || 0;
+  const tone = value > 0 ? 'gain' : value < 0 ? 'loss' : 'even';
+  if (banner) return <p role="status" className={'dip-result ' + tone}>{value > 0 ? 'Gain of ' : value < 0 ? 'Loss of ' : 'No gain or loss'}{value ? <strong>{number(Math.abs(value))} L</strong> : null}</p>;
+  return <strong className={'gain-loss ' + tone}>{value > 0 && '+'}{number(value)} L</strong>;
 }
 export const status = (row: Row) => <Badge>{row.status || 'Active'}</Badge>;

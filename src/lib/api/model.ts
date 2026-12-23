@@ -7,6 +7,14 @@ export const number = (n: number) => shown(n, 3);
 export const liters = (r: Row) => r.closing - r.opening - r.testing;
 export const revenue = (r: Row) => liters(r) * r.rate;
 
+/** Each product keeps its colour on every chart. Lubricants and non-fuel have their own. */
+export const productColors = { fuels: ['var(--chart-one)', 'var(--chart-two)', 'var(--chart-three)'], lubricants: 'var(--chart-four)', nonFuel: 'var(--chart-five)' };
+export function fuelColor(db: Row, id: string): string {
+  // Products arrive newest first, so counting from the oldest keeps a colour when a fuel is added.
+  const fuels = [...db.products].reverse().filter((p: Row) => p.category === 'Fuel');
+  return productColors.fuels[fuels.findIndex((p: Row) => p.id === id)] || 'var(--muted)';
+}
+
 const moneyOut = ['Expense', 'Fuel Stock Receipt', 'Supplier Payment', 'Transfer'];
 const moneyIn = ['Customer Payment', 'Fuel Collection', 'Adjustment'];
 const live = (rows: Row[]) => rows.filter((r) => r.status !== 'Void');

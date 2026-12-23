@@ -21,7 +21,7 @@ The app keeps the shorter names it already used. `workspace()` translates them.
 | tanks | tanks | site, fuel product |
 | nozzles | nozzles | tank, and its product |
 | shifts | shifts | site |
-| shifts.dips | shift_tank_dips | shift, tank |
+| shifts.dips (litres), shifts.dipsMm (MM) | shift_tank_dips | shift, tank |
 | meters | meter_readings | shift, nozzle, tank, product |
 | allocations | shift_sales_splits | shift, product |
 | customers | customers | site |

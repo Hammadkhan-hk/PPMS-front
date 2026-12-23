@@ -162,9 +162,13 @@ await no(M1, 'close with a reading missing', 'Close shift', { row: S1 }, /final 
 await ok(M1, 'reading at new price', 'Reading', { row: N1, closing: 1800, testing: 0 });
 await ok(M1, 'diesel reading', 'Reading', { row: N2, closing: 700, testing: 10 });
 await no(M1, 'close with a dip missing', 'Close shift', { row: S1 }, /dip for every tank/);
-await no(M1, 'dip far off with no reason', 'DIP', { row: T1, physical: 100 }, /more than 50 L/);
-await no(M1, 'dip above capacity', 'DIP', { row: T1, physical: 20001 }, /more than the tank/);
-await ok(M1, 'dip', 'DIP', { row: T1, physical: 13190 }); await ok(M1, 'diesel dip', 'DIP', { row: T2, physical: 4811 });
+await no(M1, 'dip far off with no reason', 'DIP', { row: T1, physical: 100, dipMm: 5 }, /more than 50 L/);
+await no(M1, 'dip above capacity', 'DIP', { row: T1, physical: 20001, dipMm: 5 }, /more than the tank/);
+await no(M1, 'dip with no MM', 'DIP', { row: T1, physical: 13190 }, /dip in MM/); await no(M1, 'dip with an empty MM', 'DIP', { row: T1, physical: 13190, dipMm: '' }, /dip in MM|valid number/);
+await no(M1, 'dip with a negative MM', 'DIP', { row: T1, physical: 13190, dipMm: -1 }, /valid number/); await no(M1, 'dip with a huge MM', 'DIP', { row: T1, physical: 13190, dipMm: 1e7 }, /smaller dip/);
+await ok(M1, 'dip', 'DIP', { row: T1, physical: 13190, dipMm: 1500 }); await ok(M1, 'dip corrected', 'DIP', { row: T1, physical: 13190, dipMm: '1523.5' }); await ok(M1, 'diesel dip', 'DIP', { row: T2, physical: 4811, dipMm: 0 });
+eq((await q('select tank_id, dip_mm from shift_tank_dips where shift_id = $1 and dip_mm is not null order by dip_mm desc', [S1])).map((r) => [r.tank_id, r.dip_mm]), [[T1, 1523.5], [T2, 0]], 'dip MM is stored');
+{ const s = (await ws(M1)).shifts.find((x) => x.id === S1); eq([s.dipsMm[T1], s.dipsMm[T2], s.dips[T1]], [1523.5, 0, 13190], 'dip MM is read back'); }
 await no(M1, 'split above litres sold', 'Sales split', { row: S1, split: { [PET]: { credit: 700, card: 100, own: 5 } } }, /more than the fuel sold for Petrol/);
 await no(M2, 'split of another site', 'Sales split', { row: S1, split: {} }, forbidden);
 await ok(M1, 'split', 'Sales split', { row: S1, split: { [PET]: { credit: 100, card: 50, own: 5 }, [DSL]: { credit: 0, card: 0, own: 20 } } });

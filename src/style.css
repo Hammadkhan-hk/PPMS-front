@@ -1965,9 +1965,11 @@ input[type=number] {
   --amber: #805c19;
   --red-bg: #fff0ec;
   --red: #a13f35;
-  --chart-one: #234954;
-  --chart-two: #4c806c;
-  --chart-three: #9c7939;
+  --chart-one: #1f7fb8;
+  --chart-two: #b8780a;
+  --chart-three: #0f8f66;
+  --chart-four: #7d5fc4;
+  --chart-five: #c24a40;
   --focus: #257258;
   color: var(--text);
   background: var(--page);
@@ -1994,9 +1996,11 @@ input[type=number] {
   --amber: #eed093;
   --red-bg: #40282b;
   --red: #ffb4aa;
-  --chart-one: #83bbd5;
-  --chart-two: #78c6a4;
-  --chart-three: #d6bb70;
+  --chart-one: #3f9bd6;
+  --chart-two: #c98a16;
+  --chart-three: #1fa579;
+  --chart-four: #a386e6;
+  --chart-five: #e0685c;
   --focus: #b1dfcd;
   color-scheme: dark;
 }
@@ -3399,4 +3403,107 @@ button.brand {
   gap: 12px;
   padding: 24px;
   text-align: center;
+}
+
+/* Sales by product on the dashboard */
+.sales-split {
+  padding: 21px;
+  margin-bottom: 22px
+}
+
+.split-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin: 16px 0 20px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--raised)
+}
+
+.split-bar i {
+  flex-basis: 0;
+  min-width: 3px
+}
+
+.sales-split ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 20px 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none
+}
+
+.sales-split li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0
+}
+
+.sales-split li strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere
+}
+
+.split-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text)
+}
+
+.split-name i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px
+}
+
+.split-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums
+}
+
+.sales-split .none-sold strong,
+.sales-split .none-sold .split-name {
+  color: var(--muted);
+  font-weight: 400
+}
+
+/* Dip against expected stock */
+.gain-loss.gain {
+  color: var(--green)
+}
+
+.gain-loss.loss {
+  color: var(--red)
+}
+
+.dip-result {
+  padding: 12px 16px;
+  margin-bottom: 23px;
+  border: 1px solid var(--border);
+  border-radius: 7px
+}
+
+.dip-result.gain {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--green)
+}
+
+.dip-result.loss {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: var(--red)
+}
+
+.dip-result strong {
+  color: inherit
 }

@@ -7,7 +7,7 @@
         "dev": "next dev --hostname 0.0.0.0",
         "build": "next build",
         "start": "next start --hostname 0.0.0.0",
-        "test": "node tests/report-range.mjs && node tests/dashboard-report.mjs",
+        "test": "node tests/report-range.mjs && node tests/dashboard-report.mjs && node tests/sales-split.mjs",
         "test:db": "node tests/database/saving.mjs && node tests/database/signin.mjs"
     },
     "dependencies": {

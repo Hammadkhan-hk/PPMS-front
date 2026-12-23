@@ -1,5 +1,13 @@
 # PPMS change history
 
+## 2026-12-24 — Sales by product, FM and dip in MM
+Needs the database migration `20261223230604_tank_dip_mm.sql`, applied before the app goes live.
+- Dashboard: a "Sales by product" panel under the four cards shows one bar split by product, with each product's sale, quantity and share, for the chosen dates. Rent has its own line when there is any, so the lines add up to the total.
+- Meter readings: a "Current sale by product" table shows net litres and sale per fuel, with FM as their total. It appears once the shift has a reading. Lubricants are left out. The nozzle table above it no longer has a Total row.
+- Each product keeps one colour on all dashboard charts. The old blue and green were hard to tell apart.
+- Record tank dip: a required "Dip (MM)" box, saved with the dip and shown on the tank card and in the stock export. Earlier dips have none.
+- Gain is green and loss is red, on the tank card and in the form while typing.
+
 ## 2026-12-23 — Footer
 - Removed the "Brand guide" and "Logo artwork" links from the footer. The files are still in `public/brand`.
 - The footer and the sign-in page now show "Every litre counted. Every rupee clear." and "Copyright © 2026 PPMS. All rights reserved." The year follows the calendar.

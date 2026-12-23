@@ -6,7 +6,7 @@ import { isManager } from '@/lib/api/permissions';
 import { formatDate, formatRange, plural } from '@/lib/utils';
 import { DataTable, PageHeading, Stats } from '@/components/ui/Display';
 import { RollingFigure } from '@/components/ui/RollingFigure';
-import { FuelSalesChart, RevenueBreakdown } from '../Charts';
+import { FuelSalesChart, RevenueBreakdown, SalesByProduct } from '../Charts';
 import { DashboardReport } from '../DashboardReportView';
 import { ShiftButton } from './OperationsPages';
 import { DateInputs, status, total, TwoLines, type PageProps } from './shared';
@@ -49,6 +49,7 @@ function Figures({ page, dates, label, openSite }: { page: PageProps; dates: { f
       { label: 'Cash and bank', value: <RollingFigure text={money(figures.funds)} />, icon: Building2, note: asOf },
       { label: 'Customers owe', value: <RollingFigure text={money(figures.credit)} />, icon: Users, note: asOf },
     ]} />
+    <SalesByProduct lines={figures.salesLines} total={figures.total} />
     <div className="chart-row"><FuelSalesChart db={db} meters={figures.meters} /><RevenueBreakdown mix={figures.mix} total={figures.total} /></div>
     <div className="mini-summary"><span>{plural(figures.expenseCount, 'expense')} <b>{money(figures.expenses)}</b></span><span>Sales less expenses, before fuel cost <b>{money(figures.total - figures.expenses)}</b></span></div>
     <DashboardReport db={db} site={site} from={dates.from} to={dates.to} shiftIds={dates.shiftIds} />

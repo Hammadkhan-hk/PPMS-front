@@ -1,4 +1,5 @@
-import { balance, liters, outstanding, revenue, type Row } from './model';
+import { balance, fuelColor, liters, number, outstanding, productColors, revenue, type Row } from './model';
+import { fuelSales } from './operations';
 import { businessDate, inReportRange } from './reportRange';
 
 export type DateRange = { from: string; to: string; shiftIds?: Set<string> };
@@ -11,7 +12,8 @@ export function dashboardFigures(db: Row, site: string, { from, to, shiftIds }: 
   const meters = inPeriod(db.meters), transactions = inPeriod(db.transactions);
   const expenseRows = transactions.filter((r) => r.type === 'Expense');
   const fuel = sum(meters, revenue);
-  const lubricants = sum(inPeriod(db.sales), (r) => r.qty * r.rate);
+  const lubricantSales = inPeriod(db.sales), packs = sum(lubricantSales, (r) => r.qty);
+  const lubricants = sum(lubricantSales, (r) => r.qty * r.rate);
   const rent = sum(inPeriod(db.nfr), (r) => r.amount);
 
   // Balances are positions on the last day of the range, so they include everything before it too.
@@ -32,10 +34,16 @@ export function dashboardFigures(db: Row, site: string, { from, to, shiftIds }: 
     expenseCount: expenseRows.length,
     funds: sum(db.accounts.filter(upToEnd), (a) => balance(ledger, a)),
     credit: sum(db.customers.filter(upToEnd), (c) => outstanding(ledger, c)),
+    /** Sales by product. The lines always add up to the sales total. */
+    salesLines: [
+      ...fuelSales(db, site, meters).map(({ id, name, amount, litres }) => ({ name, amount, quantity: number(litres) + ' L', color: fuelColor(db, id) })),
+      { name: 'Lubricants', amount: lubricants, quantity: packs + (packs === 1 ? ' pack' : ' packs'), color: productColors.lubricants },
+      ...(rent ? [{ name: 'Non-fuel', amount: rent, quantity: 'Rent billed', color: productColors.nonFuel }] : []),
+    ],
     mix: [
       { name: 'Fuel', value: fuel, color: 'var(--chart-one)' },
-      { name: 'Lubricants', value: lubricants, color: 'var(--chart-two)' },
-      { name: 'Non-fuel', value: rent, color: 'var(--chart-three)' },
+      { name: 'Lubricants', value: lubricants, color: productColors.lubricants },
+      { name: 'Non-fuel', value: rent, color: productColors.nonFuel },
     ],
   };
 }

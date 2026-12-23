@@ -6,6 +6,7 @@ import { allowedTransactionTypes, isManager, isSuperAdmin } from '@/lib/api/perm
 import { formatDate, today } from '@/lib/utils';
 import { Badge, FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
+import { GainLoss } from './pages/shared';
 
 export type FormDialog = { kind: string; row?: Row; site?: string; expenseShift?: string };
 type Option = string | { id: string; name: string };
@@ -206,8 +207,12 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>Opening meter: {number(last?.opening ?? row.opening)}</p><p>Rate: {money(last?.rate ?? product(row.product).price)} per litre</p></div>
           {field('Closing meter', 'closing', 'number', last?.closing ?? row.opening)}{field('Testing litres', 'testing', 'number', last?.testing ?? 0)}</>;
       }
-      case 'DIP': return <><div className="form-summary"><strong>{row.name} · {row.site}</strong><p>Expected stock: {number(tankLevels(db, row).expected)} L</p></div>
-        {field('Measured stock (L)', 'physical', 'number', shift?.dips?.[row.id] ?? '')}{field('Reason for a difference', 'notes', 'text', '', { optional: true })}</>;
+      case 'DIP': {
+        const { expected, physical, dipMm } = tankLevels(db, row), measured = String(values.physical ?? physical ?? '');
+        return <><div className="form-summary"><strong>{row.name} · {row.site}</strong><p>Expected stock: {number(expected)} L</p></div>
+        {field('Dip (MM)', 'dipMm', 'number', dipMm ?? '')}{field('Measured stock (L)', 'physical', 'number', physical ?? '')}
+        {measured !== '' && <GainLoss banner litres={Number(measured) - expected} />}{field('Reason for a difference', 'notes', 'text', '', { optional: true })}</>;
+      }
       case 'Sale': {
         const chosen = product(values.product);
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');

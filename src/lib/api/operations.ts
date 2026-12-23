@@ -1,4 +1,4 @@
-import { liters, type Row } from './model';
+import { liters, revenue, type Row } from './model';
 
 export const fuelKind = (product: Row) => 'Receive ' + (product.category === 'Lubricant' ? 'Lubricants' : product.fuelType);
 
@@ -27,7 +27,17 @@ export function tankLevels(db: Row, tank: Row) {
   const receipts = inShift(db.receipts).reduce((n, r) => n + r.qty, 0);
   const expected = tank.opening + receipts - sold;
   const physical: number | undefined = shift?.dips?.[tank.id];
-  return { shift, sold, receipts, expected, physical, variance: physical == null ? null : physical - expected };
+  const dipMm: number | undefined = shift?.dipsMm?.[tank.id];
+  return { shift, sold, receipts, expected, physical, dipMm, variance: physical == null ? null : physical - expected };
+}
+
+/** Net litres and sales of each fuel in these readings. A fuel sold at the site but not in the readings shows zero. */
+export function fuelSales(db: Row, site: string, readings: Row[]) {
+  const onSale = new Set(db.nozzles.filter((n: Row) => n.status === 'Active' && (site === 'All Sites' || n.site === site)).map((n: Row) => n.product));
+  return [...db.products].reverse().filter((p: Row) => p.category === 'Fuel' && (onSale.has(p.id) || readings.some((r) => r.product === p.id))).map((p: Row) => {
+    const own = readings.filter((r) => r.product === p.id);
+    return { id: p.id as string, name: p.name as string, litres: own.reduce((n, r) => n + liters(r), 0), amount: own.reduce((n, r) => n + revenue(r), 0) };
+  });
 }
 
 /** What still has to be recorded before a shift can close. */

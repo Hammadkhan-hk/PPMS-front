@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { liters, money, number, revenue, type Row } from '@/lib/api/model';
+import { fuelColor, liters, money, number, revenue, type Row } from '@/lib/api/model';
 import { businessDate } from '@/lib/api/reportRange';
 
-const colors = ['var(--chart-one)', 'var(--chart-two)', 'var(--chart-three)', '#8a6fb0', '#c0564a'];
 const compact = (value: number) => Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 }).format(value);
 const tooltip = { background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 'var(--text-meta)' };
 const tick = { fill: 'var(--muted)', fontSize: 'var(--text-meta)' };
@@ -32,11 +31,28 @@ export function FuelSalesChart({ db, meters }: { db: Row; meters: Row[] }) {
             <XAxis dataKey="day" tick={tick} tickLine={false} axisLine={false} />
             <YAxis tickFormatter={compact} tick={tick} axisLine={false} tickLine={false} />
             <Tooltip cursor={{ fill: 'var(--hover)' }} contentStyle={tooltip} formatter={(value: number) => (metric === 'Revenue' ? money(value) : number(value) + ' L')} />
-            {fuels.map((fuel, i) => <Bar key={fuel.id} dataKey={fuel.id} name={fuel.name} fill={colors[i % colors.length]} radius={[3, 3, 0, 0]} maxBarSize={28} />)}
+            {fuels.map((fuel) => <Bar key={fuel.id} dataKey={fuel.id} name={fuel.name} fill={fuelColor(db, fuel.id)} radius={[3, 3, 0, 0]} maxBarSize={28} />)}
           </BarChart>
         </ResponsiveContainer></div>
-        <div className="legend">{fuels.map((fuel, i) => <span key={fuel.id}><i style={{ background: colors[i % colors.length] }} />{fuel.name}</span>)}</div>
+        <div className="legend">{fuels.map((fuel) => <span key={fuel.id}><i style={{ background: fuelColor(db, fuel.id) }} />{fuel.name}</span>)}</div>
       </> : <p className="empty">No meter readings for these dates.</p>}
+    </section>
+  );
+}
+
+type SalesLine = { name: string; amount: number; quantity: string; color: string };
+/** One bar split by product, with each product's sale, quantity and share under it. */
+export function SalesByProduct({ lines, total }: { lines: SalesLine[]; total: number }) {
+  const share = (amount: number) => (total ? ((amount / total) * 100).toFixed(1) : '0') + '%';
+  return (
+    <section className="panel sales-split" aria-label="Sales by product">
+      <h2>Sales by product</h2>
+      <div className="split-bar" aria-hidden="true">{lines.filter((line) => line.amount > 0).map((line) => <i key={line.name} title={`${line.name}: ${money(line.amount)}, ${share(line.amount)}`} style={{ flexGrow: line.amount / total, background: line.color }} />)}</div>
+      <ul>{lines.map((line) => <li key={line.name} className={line.amount ? undefined : 'none-sold'}>
+        <span className="split-name"><i style={{ background: line.color }} />{line.name}</span>
+        <strong>{money(line.amount)}</strong>
+        <span className="split-detail"><span>{line.quantity}</span><span>{share(line.amount)}</span></span>
+      </li>)}</ul>
     </section>
   );
 }

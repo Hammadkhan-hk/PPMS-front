@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCheck, Droplets, Eye, Fuel, History, Package, Pencil, Plus, Receipt, Trash2, Users, Wallet } from 'lucide-react';
 import { liters, money, number, outstanding, revenue, type Row } from '@/lib/api/model';
-import { tankLevels } from '@/lib/api/operations';
+import { fuelSales, tankLevels } from '@/lib/api/operations';
 import { canUse, isManager } from '@/lib/api/permissions';
 import { formatDate } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading, Stats } from '@/components/ui/Display';
-import { AddButton, ExportButton, FilterBar, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
+import { AddButton, ExportButton, FilterBar, GainLoss, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
 
 export function ShiftButton({ page }: { page: PageProps }) {
   const { shift, open, shiftSite } = page;
@@ -21,6 +21,9 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
     const readings: Row[] = db.meters.filter((m: Row) => m.nozzle === n.id && m.shift === shift?.id && m.status !== 'Void');
     return { n, readings, last: readings.at(-1), testing: total(readings, (r) => Number(r.testing)), net: total(readings, liters), revenue: total(readings, revenue) };
   });
+
+  const taken = active.flatMap((a) => a.readings);
+  const products = fuelSales(db, shiftSite, taken);
 
   return <>
     <PageHeading title="Nozzle & Meter Readings">
@@ -41,9 +44,14 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
           rows={active.map(({ n, readings, last, testing, net, revenue: earned }) => ({ key: n.id, cells: [
             <TwoLines key="n" main={n.name} small={nameOf(db.products, n.product)} />, number(readings[0]?.opening ?? n.opening), number(last?.closing ?? n.opening), number(testing), number(net), money(earned),
             <button key="b" className="button small-button" disabled={!shift} onClick={() => open('Reading', n)}>{last?.final ? <Check size={14} /> : <Pencil size={14} />}{last?.final ? 'Edit reading' : 'Record reading'}</button>,
-          ] }))}
-          footer={active.length ? ['Total', '', '', number(total(active, (a) => a.testing)), number(total(active, (a) => a.net)), money(total(active, (a) => a.revenue)), ''] : undefined} />}
+          ] }))} />}
     </section>
+    {tab === 'Meter readings' && !!taken.length && <section className="panel section-gap" aria-label="Current sale by product">
+      <div className="panel-head"><h2>Current sale by product</h2></div>
+      <DataTable headers={['Product', 'Net litres', 'Current sale']}
+        rows={products.map((p) => ({ key: p.id, cells: [<strong key="n">{p.name}</strong>, number(p.litres), money(p.amount)] }))}
+        footer={['FM', number(total(products, (p) => p.litres)), money(total(products, (p) => p.amount))]} />
+    </section>}
     <p className="helper">Net litres leave out testing. After a price change, fuel already sold keeps its old price.</p>
   </>;
 }
@@ -54,16 +62,16 @@ export function StockPage({ page }: { page: PageProps }) {
   const rows = tanks.map((t) => ({ t, ...tankLevels(db, t) }));
   return <>
     <PageHeading title="Stock Reconciliation" note="Expected stock against the measured dip, for the open or latest shift.">
-      <ExportButton onClick={() => page.exportRows('stock', rows.map(({ t, receipts, sold, expected, physical, variance }) => ({ Tank: t.name, Site: t.site, Opening: t.opening, Received: receipts, Sold: sold, Expected: expected, Measured: physical ?? '', Difference: variance ?? '' })))} />
+      <ExportButton onClick={() => page.exportRows('stock', rows.map(({ t, receipts, sold, expected, physical, dipMm, variance }) => ({ Tank: t.name, Site: t.site, Opening: t.opening, Received: receipts, Sold: sold, Expected: expected, 'Dip (MM)': dipMm ?? '', Measured: physical ?? '', Difference: variance ?? '' })))} />
     </PageHeading>
     {!tanks.length && <section className="panel"><p className="empty">No tanks here yet.</p></section>}
-    <div className="tank-grid">{rows.map(({ t, shift, receipts, sold, expected, physical, variance }) => {
+    <div className="tank-grid">{rows.map(({ t, shift, receipts, sold, expected, physical, dipMm, variance }) => {
       const percent = Math.max(0, (expected / t.capacity) * 100);
       return <section className="panel tank-card" key={t.id}>
         <div className="panel-head"><div><h2>{t.name}</h2><p>{nameOf(db.products, t.product)} · {t.site}</p></div><Droplets size={22} /></div>
         <div className="tank-level"><div style={{ height: Math.min(100, percent) + '%' }}>{percent > 0 && <i className="tank-wave" />}</div><strong>{percent.toFixed(1)}%<small>of {number(t.capacity)} L</small></strong></div>
         <Details items={[['Opening stock', number(t.opening) + ' L'], ['Received', number(receipts) + ' L'], ['Sold', number(sold) + ' L'], ['Expected', number(expected) + ' L'],
-          ['Measured dip', physical == null ? 'Not recorded' : number(physical) + ' L'], ['Gain or loss', variance == null ? '—' : number(variance) + ' L']]} />
+          ['Dip (MM)', dipMm == null ? '—' : number(dipMm)], ['Measured dip', physical == null ? 'Not recorded' : number(physical) + ' L'], ['Gain or loss', variance == null ? '—' : <GainLoss key="g" litres={variance} />]]} />
         <button className="button full" disabled={shift?.status !== 'Open'} onClick={() => page.open('DIP', t)}><Plus size={16} />{shift?.status === 'Open' ? 'Record dip' : 'Open a shift to record a dip'}</button>
       </section>;
     })}</div>
