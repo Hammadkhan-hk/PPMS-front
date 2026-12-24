@@ -136,6 +136,12 @@ button,
 
 small,
 .small,
+.money-strip dt,
+.money-strip .money-split,
+.sheet-totals span,
+.sheet-group th span,
+.report-sheet>header dt,
+[data-label]::before,
 .helper,
 .workspace small,
 .profile small,
@@ -186,7 +192,9 @@ footer,
     font-size: var(--text-body)
 }
 
-.sales-split li strong {
+.sales-split li strong,
+.sheet-totals strong,
+.money-strip dd {
     font-size: var(--text-heading);
     line-height: 1.3
 }

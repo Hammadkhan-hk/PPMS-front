@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Building2, Eye, KeyRound, MapPin, Pencil, Power, Settings } from 'lucide-react';
 import { loadHistory } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
-import { canManageUser, canUse, isSuperAdmin } from '@/lib/api/permissions';
+import { canManageUser, canUse, isSuperAdmin, roleName } from '@/lib/api/permissions';
 import { initials } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading } from '@/components/ui/Display';
 import { AddButton, ExportButton, FilterBar, listed, nameOf, RowActions, status, TwoLines, type PageProps } from './shared';
@@ -34,11 +34,13 @@ export function OrganizationsPage({ page, openOrganization }: { page: PageProps;
 
 export function UsersPage({ page }: { page: PageProps }) {
   const { db, full, account } = page;
-  const users = listed({ ...page, site: 'All Sites' }, db.users.filter((u: Row) => u.role !== 'SuperAdmin'));
+  // Search and export use the role's name on screen. The forms need the stored one.
+  const shown = listed({ ...page, site: 'All Sites' }, db.users.filter((u: Row) => u.role !== 'SuperAdmin').map((u: Row) => ({ ...u, role: roleName(u.role) })));
+  const users: Row[] = shown.map((s) => db.users.find((u: Row) => u.id === s.id));
   const superAdmin = isSuperAdmin(account);
   return <>
     <PageHeading title="User Management" note={superAdmin ? undefined : 'You can set a new password for your managers, or disable them. The SuperAdmin adds and edits accounts.'}>
-      <ExportButton onClick={() => page.exportRows('users', users)} />
+      <ExportButton onClick={() => page.exportRows('users', shown)} />
       <AddButton page={page} kind="User" label="Add user" row={{ organizationId: page.db.activeOrganizationId }} />
     </PageHeading>
     <section className="panel">
@@ -46,7 +48,7 @@ export function UsersPage({ page }: { page: PageProps }) {
       <DataTable headers={['User', 'Role', 'Organization', 'Site', 'Phone', 'Status', 'Actions']} empty="No users yet."
         rows={users.map((u) => ({ key: u.id, cells: [
           <div key="u" className="station-cell"><span className="avatar">{initials(u.name)}</span><TwoLines main={u.name} small={u.email} /></div>,
-          u.role, nameOf(full.organizations, u.organizationId), u.site || 'All sites', u.phone || '—', <span key="s">{status(u)}</span>,
+          roleName(u.role), nameOf(full.organizations, u.organizationId), u.site || 'All sites', u.phone || '—', <span key="s">{status(u)}</span>,
           <RowActions key="a" page={page} row={u} kind="User" table="users" canDisable={canManageUser(account, u)}>
             {canManageUser(account, u) && <button title="Set new password" aria-label={'Set new password for ' + u.name} onClick={() => page.open('Reset password', u)}><KeyRound size={15} /></button>}
           </RowActions>,
@@ -70,7 +72,7 @@ export function SitesPage({ page }: { page: PageProps }) {
         <span className="large-icon"><Building2 size={26} /></span>
         <h2>{s.name}</h2>
         <p><MapPin size={14} />{s.address || 'No address added'}</p>
-        <Details items={[['Operation Manager', managers(s.site) || 'Not assigned'], ['Shift opens', s.start || '07:00'], ['Status', <Badge key="s">{s.status}</Badge>]]} />
+        <Details items={[['Site Manager', managers(s.site) || 'Not assigned'], ['Shift opens', s.start || '07:00'], ['Status', <Badge key="s">{s.status}</Badge>]]} />
         {canUse(page.account, 'Site') && <button className="button full" onClick={() => page.open('Site', s)}><Settings size={16} />Edit site</button>}
       </section>
     ))}</div>
@@ -84,7 +86,7 @@ export function ProfilePage({ page }: { page: PageProps }) {
     <section className="panel profile-panel">
       <span className="avatar large">{initials(account.name)}</span>
       <h2>{account.name}</h2>
-      <p>{account.role}</p>
+      <p>{roleName(account.role)}</p>
       <Details items={[['Email', account.email], ['Phone', account.phone || 'Not added']]} />
       <div className="heading-actions">
         <button className="button primary" onClick={() => page.open('Profile', account)}>Edit profile</button>

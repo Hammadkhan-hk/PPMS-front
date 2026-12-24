@@ -1,5 +1,19 @@
 # PPMS change history
 
+## 2026-12-25 — Daily report and tank stock
+Needs the same database migration as the entry below (`20261224223001_site_prices.sql`), which now also sends each shift's opening stock to the app.
+- New Daily Report page for every role: one day at one site, or one shift of it, with stock, gain or loss, nozzle readings, sales, expenses, and cash and bank. "Download PDF" makes the same sheet as an A4 file in the browser.
+- Dashboard: a Tank stock panel for the chosen dates, with opening and closing balance and money in and out.
+- Testing litres go back into the tank, so they are not sold and do not count as gain.
+- New packages: jspdf and jspdf-autotable. They load only when a PDF is made.
+
+## 2026-12-24 — Site Manager and prices per site
+Needs the database migration `20261224223001_site_prices.sql`, applied before the app goes live.
+- Site Managers can change fuel and lubricant prices at their own site, with or without an open shift. They cannot add or edit products.
+- Each site can have its own price. Admins choose one site or all sites when they change a price. Prices stay as they were until someone changes one.
+- Price history shows the site, and managers see it for their own site.
+- The Operation Manager role is now called Site Manager on every screen, in the Users export and in search. Only the name changed: accounts and access are the same, and the database still stores `operation_manager`.
+
 ## 2026-12-24 — Sales by product, FM and dip in MM
 Needs the database migration `20261223230604_tank_dip_mm.sql`, applied before the app goes live.
 - Dashboard: a "Sales by product" panel under the four cards shows one bar split by product, with each product's sale, quantity and share, for the chosen dates. Rent has its own line when there is any, so the lines add up to the total.

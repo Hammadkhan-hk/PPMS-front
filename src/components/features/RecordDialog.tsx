@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Check, Clock } from 'lucide-react';
 import { liters, money, number, type Row } from '@/lib/api/model';
-import { closingChecklist, hasHistory, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
-import { allowedTransactionTypes, isManager, isSuperAdmin } from '@/lib/api/permissions';
+import { closingChecklist, hasHistory, priceAt, priceText, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
+import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
 import { formatDate, today } from '@/lib/utils';
 import { Badge, FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
@@ -142,7 +142,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     // Every organization's sites, not only the one that is open now.
     const siteNames = full.settings.filter((s: Row) => s.organizationId === chosen && s.status !== 'Inactive').map((s: Row) => s.site);
     return <>{field('Full name', 'name')}{field('Email', 'email', 'email')}{field('Phone', 'phone', 'tel')}
-      {row.id ? fixed('Role', row.role) : select('Role', 'role', ['Portal Admin', 'Operation Manager'], 'Operation Manager')}
+      {row.id ? fixed('Role', roleName(row.role)) : select('Role', 'role', ['Portal Admin', 'Operation Manager'].map((id) => ({ id, name: roleName(id) })), 'Operation Manager')}
       {row.id ? fixed('Organization', full.organizations.find((o: Row) => o.id === row.organizationId)?.name || '—') : select('Organization', 'organizationId', organizations.map((o) => ({ id: o.id, name: o.name })), chosen)}
       {role === 'Operation Manager' && select('Site', 'site', siteNames, row.site)}
       {row.id && select('Status', 'status', ['Active', 'Inactive'], row.status)}
@@ -151,8 +151,12 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   }
 
   function priceFields() {
-    const open: Row[] = db.nozzles.filter((n: Row) => n.product === row.id && n.status === 'Active' && db.shifts.some((s: Row) => s.site === n.site && s.status === 'Open'));
-    return <><div className="form-summary"><strong>{row.name}</strong><p>Now {money(row.price)}. The new price starts as soon as you save.</p></div>
+    // Managers change their own site. Admins choose one site or all of them, starting from the site on screen.
+    const choose = !manager && sites.length > 1;
+    const where: string = manager ? site : choose ? values.priceSite || (sites.includes(dialog.site || '') ? dialog.site : 'All Sites') : 'All Sites';
+    const open: Row[] = db.nozzles.filter((n: Row) => n.product === row.id && (where === 'All Sites' || n.site === where) && n.status === 'Active' && db.shifts.some((s: Row) => s.site === n.site && s.status === 'Open'));
+    return <><div className="form-summary"><strong>{row.name}</strong><p>Now {priceText(row, where)}. The new price starts as soon as you save.</p></div>
+      {manager ? fixed('Site', site) : choose && select('Site', 'priceSite', [{ id: 'All Sites', name: 'All sites' }, ...sites], where)}
       {field('New price (PKR)', 'newprice', 'number')}{field('Reason', 'notes')}
       {!!open.length && <><h3>Meter readings right now</h3><p className="helper">Fuel sold before these readings stays at the old price.</p>
         {open.map((n) => {
@@ -179,7 +183,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Organization': return <>{field('Organization name', 'name')}{row.id ? select('Status', 'status', ['Active', 'Inactive'], row.status) : field('First site name', 'siteName')}</>;
       case 'Site': return <>{row.id ? fixed('Site name', row.name) : field('Site name', 'site')}{field('Address', 'address', 'text', '', { optional: true })}
         {field('Shift opening time', 'start', 'time', '07:00', { hint: 'A shift lasts 24 hours. A new time applies from the next shift.' })}
-        {!row.id && <p className="helper">After saving, add its Operation Manager under User Management.</p>}</>;
+        {!row.id && <p className="helper">After saving, add its Site Manager under User Management.</p>}</>;
       case 'Profile': return <>{field('Full name', 'name')}{field('Email', 'email', 'email')}{field('Phone', 'phone', 'tel', '', { optional: true })}</>;
       case 'Password': return <>{field('Current password', 'current', 'password')}{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}</>;
       case 'Reset password': return <><div className="form-summary"><strong>{row.name}</strong><p>{row.email}</p></div>{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}
@@ -188,7 +192,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Product': {
         const lubricant = row.id ? row.category === 'Lubricant' : values.type === 'Lubricant';
         return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', row.fuelType || row.category) : select('Type', 'type', ['Petrol', 'Diesel', 'Lubricant'], 'Petrol')}
-          {row.id ? <div className="form-summary">Price: {money(row.price)}. Use Change price to update it.</div> : field('Selling price (PKR)', 'price', 'number')}
+          {row.id ? <div className="form-summary">Price: {priceText(row)}. Use Change price to update it.</div> : field('Selling price (PKR)', 'price', 'number')}
           {lubricant && <>{field('Brand', 'brand', 'text', '', { optional: true })}{field('Pack size', 'pack')}{!!sites.length && <>{select('Stock at site', 'site', sites, site)}
             {field('Packs in stock', 'stock', 'number', siteStock(row, site), { whole: true, hint: row.id ? 'A different number is saved as a stock correction.' : undefined })}</>}</>}{notes}</>;
       }
@@ -204,7 +208,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         {used ? fixed('Opening meter', number(row.opening)) : field('Opening meter', 'opening', 'number', 0)}<p className="helper">The nozzle sells whatever fuel is in its tank.</p></>;
       case 'Reading': {
         const last: Row | undefined = db.meters.filter((r: Row) => r.nozzle === row.id && r.shift === shift?.id && r.status !== 'Void').at(-1);
-        return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>Opening meter: {number(last?.opening ?? row.opening)}</p><p>Rate: {money(last?.rate ?? product(row.product).price)} per litre</p></div>
+        return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>Opening meter: {number(last?.opening ?? row.opening)}</p><p>Rate: {money(last?.rate ?? priceAt(product(row.product), row.site))} per litre</p></div>
           {field('Closing meter', 'closing', 'number', last?.closing ?? row.opening)}{field('Testing litres', 'testing', 'number', last?.testing ?? 0)}</>;
       }
       case 'DIP': {
@@ -217,7 +221,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         const chosen = product(values.product);
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');
         return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: `${p.name} · ${p.pack || 'pack'} · ${siteStock(p, site)} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
-          {chosen.id && <div className="form-summary">Total: {money(chosen.price * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
+          {chosen.id && <div className="form-summary">Total: {money(priceAt(chosen, site) * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', today().slice(0, 7))}

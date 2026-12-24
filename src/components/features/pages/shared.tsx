@@ -25,6 +25,7 @@ export type PageProps = {
   toggle: (table: string, row: Row) => void;
   exportRows: (name: string, rows: Row[]) => void;
   go: (page: string) => void;
+  notify: (text: string) => void;
 };
 
 export const allDates = 'All dates';

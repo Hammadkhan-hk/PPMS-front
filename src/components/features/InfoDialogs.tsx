@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Droplets, Receipt } from 'lucide-react';
 import { loadHistory } from '@/lib/api/backend';
 import { balance, money, number, type Row } from '@/lib/api/model';
-import { tankLevels } from '@/lib/api/operations';
-import { isManager } from '@/lib/api/permissions';
+import { priceText, tankLevels } from '@/lib/api/operations';
+import { isManager, roleName } from '@/lib/api/permissions';
 import { formatDate, plural } from '@/lib/utils';
 import { DataTable, Details } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
@@ -22,6 +22,7 @@ function readable(db: Row, key: string, value: unknown, row: Row) {
   if (key === 'shift') return formatDate(db.shifts.find((s: Row) => s.id === value)?.date);
   if (key === 'meter') return db.nozzles.find((n: Row) => n.id === db.meters.find((m: Row) => m.id === value)?.nozzle)?.name || '—';
   if (key === 'vehicle') return db.customers.find((c: Row) => c.id === row.customer)?.vehicles.find((v: Row) => v.id === value)?.registration || '—';
+  if (key === 'role') return roleName(String(value));
   if (moneyFields.has(key)) return money(Number(value));
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return formatDate(String(value));
   return typeof value === 'number' ? value.toLocaleString('en-PK', { maximumFractionDigits: 7 }) : String(value);
@@ -32,7 +33,7 @@ export function DetailsDialog({ db, account, row, onClose }: { db: Row; account:
     .filter(([key, value]) => !hidden.has(key) && value !== null && value !== undefined && value !== '' && typeof value !== 'object')
     .map(([key, value]): [string, React.ReactNode] => {
       const label = labels[key] || key.replace(/([A-Z])/g, ' $1').toLowerCase();
-      return [label[0].toUpperCase() + label.slice(1), readable(db, key, value, row)];
+      return [label[0].toUpperCase() + label.slice(1), key === 'price' && row.priceBySite ? priceText(row) : readable(db, key, value, row)];
     });
   if (row.notes) items.push(['Notes', row.notes]);
   const [history, setHistory] = useState<Row[]>([]);

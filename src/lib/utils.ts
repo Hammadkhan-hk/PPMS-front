@@ -14,6 +14,9 @@ export function formatDate(date?: string) {
   return Number.isNaN(day.getTime()) ? date : day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+/** The time of day at the station, such as '07:05'. */
+export const formatTime = (at?: string) => (at ? new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }) : '—');
+
 export function formatRange(from: string, to: string) {
   if (!from || !to) return 'No closed shift yet';
   return from === to ? formatDate(from) : formatDate(from) + ' – ' + formatDate(to);

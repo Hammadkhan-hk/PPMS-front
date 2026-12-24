@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, Clock, Eye, Fuel, Package, ShieldCheck, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { balance, money, number, outstanding, type Row } from '@/lib/api/model';
-import { siteStock } from '@/lib/api/operations';
+import { priceAt, priceText, siteStock } from '@/lib/api/operations';
 import { canUse } from '@/lib/api/permissions';
 import { formatDate } from '@/lib/utils';
 import { Badge, DataTable, PageHeading, Stats } from '@/components/ui/Display';
@@ -16,23 +16,24 @@ export function ProductsPage({ page }: { page: PageProps }) {
   const { db } = page;
   const [tab, setTab] = useState('Fuel');
   const products = listed(page, db.products.filter((p: Row) => (p.category === 'Lubricant') === (tab === 'Lubricants')));
-  // Managers only see today's prices, so the history tab is for admins.
-  const tabs = canUse(page.account, 'Price') ? ['Fuel', 'Lubricants', 'Price history'] : ['Fuel', 'Lubricants'];
+  const history = db.priceHistory.filter((r: Row) => page.site === 'All Sites' || r.site === 'All sites' || r.site === page.site);
+  const exported = () => tab === 'Price history' ? history.map((r: Row) => ({ ...r, product: nameOf(db.products, r.product) }))
+    : products.map((p) => ({ ...p, price: page.site === 'All Sites' ? priceText(p) : priceAt(p, page.site) }));
   return <>
     <PageHeading title="Products & Pricing">
-      <ExportButton onClick={() => page.exportRows(tab === 'Price history' ? 'price-history' : 'products', tab === 'Price history' ? db.priceHistory : products)} />
+      <ExportButton onClick={() => page.exportRows(tab === 'Price history' ? 'price-history' : 'products', exported())} />
       <AddButton page={page} kind="Product" label="Add product" />
     </PageHeading>
-    <div className="tabs">{tabs.map((name) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
+    <div className="tabs">{['Fuel', 'Lubricants', 'Price history'].map((name) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
     <section className="panel">
       {tab === 'Price history'
-        ? <DataTable headers={['Product', 'Old price', 'New price', 'Changed on', 'Reason']} empty="No price changes yet."
-          rows={db.priceHistory.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), money(r.old), money(r.price), r.at, r.reason] }))} />
+        ? <DataTable headers={['Product', 'Site', 'Old price', 'New price', 'Changed on', 'Reason']} empty="No price changes yet."
+          rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), r.site, money(r.old), money(r.price), r.at, r.reason] }))} />
         : <>
           <FilterBar {...page} statuses={enabled} />
           <DataTable headers={['Product', 'Code', tab === 'Fuel' ? 'Sold by' : 'Pack and stock', 'Price', 'Status', 'Actions']} empty="No products here yet."
-            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${packsAt(page.site, p)} in stock`, <strong key="p">{money(p.price)}</strong>, status(p),
-              <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p)}>Change price</button>}</RowActions>] }))} />
+            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${packsAt(page.site, p)} in stock`, <strong key="p">{priceText(p, page.site)}</strong>, status(p),
+              <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p, { site: page.site })}>Change price</button>}</RowActions>] }))} />
         </>}
     </section>
   </>;

@@ -17,7 +17,8 @@ The app keeps the shorter names it already used. `workspace()` translates them.
 | settings | sites | organization |
 | users | profiles | Supabase Auth user, organization (none for SuperAdmin), site (managers only) |
 | products | products | organization |
-| priceHistory | product_prices | product |
+| priceHistory | product_prices | product, site (empty means all sites) |
+| products.priceBySite | site_prices, or products.price for a site without its own | product, site |
 | tanks | tanks | site, fuel product |
 | nozzles | nozzles | tank, and its product |
 | shifts | shifts | site |

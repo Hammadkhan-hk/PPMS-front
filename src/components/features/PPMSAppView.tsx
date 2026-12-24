@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Bell, Building2, Check, ChevronRight, ClipboardList, Droplets, Fuel, History, LayoutDashboard, LogOut, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Bell, Building2, Check, ChevronRight, ClipboardList, Droplets, FileText, Fuel, History, LayoutDashboard, LogOut, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { usePPMSViewModel } from '@/hooks/usePPMSViewModel';
 import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
-import { canOpen, isManager, isSuperAdmin, needsShift, receiptPages } from '@/lib/api/permissions';
+import { canOpen, isManager, isSuperAdmin, needsShift, receiptPages, roleName } from '@/lib/api/permissions';
 import { presetRange } from '@/lib/api/reportRange';
 import { initials, toCsv, today } from '@/lib/utils';
 import { FormError, PageHeading } from '@/components/ui/Display';
@@ -18,6 +18,7 @@ import { RecordDialog, type FormDialog } from './RecordDialog';
 import { ShiftSales } from './ShiftSales';
 import { Tanks } from './Tanks';
 import { ChangeHistoryPage, OrganizationsPage, ProfilePage, SitesPage, UsersPage } from './pages/AdminPages';
+import { DailyReportPage } from './pages/DailyReportPage';
 import { DashboardPage, lastDay } from './pages/DashboardPage';
 import { AccountsPage, CustomersPage, FacilitiesPage, LubricantSalesPage, ProductsPage, RentPage } from './pages/FinancePages';
 import { MeterReadingsPage, ShiftHistoryPage, StockPage, TransactionsPage } from './pages/OperationsPages';
@@ -26,7 +27,7 @@ import { allDates, type Filters, type PageProps } from './pages/shared';
 const allSites = 'All Sites';
 
 const navigation: [string, [string, LucideIcon][]][] = [
-  ['Overview', [['Dashboard', LayoutDashboard]]],
+  ['Overview', [['Dashboard', LayoutDashboard], ['Daily Report', FileText]]],
   ['Operations', [['Tanks', Droplets], ['Nozzle & Meter Readings', Fuel], ['Cash and Credit Sales', Wallet], ['Stock Reconciliation', Droplets], ['Transactions', ArrowLeftRight], ['Shift History', History]]],
   ['Receiving', receiptPages.map((name): [string, LucideIcon] => [name, Package])],
   ['Products and rent', [['Products & Pricing', Package], ['Lubricant Sales', ShoppingBag], ['NFR Management', Building2], ['NFR Entry', Receipt]]],
@@ -151,7 +152,7 @@ export default function PPMSAppView() {
 
   const range = filters.period === allDates ? { from: '', to: '' } : presetRange(filters.period, today(), filters.from, filters.to);
   const props: PageProps = {
-    db, full, account: user, site, sites, shiftSite, shift, filters, exportRows, go,
+    db, full, account: user, site, sites, shiftSite, shift, filters, exportRows, go, notify,
     setFilters: (change) => setAllFilters((current) => ({ ...current, ...change })),
     open: (kind, row, options) => setDialog({ type: 'form', form: { kind, row, site: row?.site || shiftSite, ...options } }),
     view: (row) => setDialog({ type: 'view', row }),
@@ -168,6 +169,7 @@ export default function PPMSAppView() {
     if (receiptPages.includes(page)) return <Receiving key={page + site} kind={page} {...siteTools} />;
     switch (page) {
       case 'Dashboard': return <DashboardPage page={props} period={dashboardPeriod} setPeriod={setDashboardPeriod} range={presetRange(dashboardPeriod, today(), filters.from, filters.to)} openSite={(name, next) => { setChosenSite(name); go(next); }} />;
+      case 'Daily Report': return <DailyReportPage key={site + organizationId} page={props} />;
       case 'Tanks': return <Tanks {...siteTools} toggle={(row) => props.toggle('tanks', row)} />;
       case 'Nozzle & Meter Readings': return <MeterReadingsPage page={props} />;
       case 'Cash and Credit Sales': return <ShiftSales key={site} {...siteTools} onlyOpenShift={manager} onExpense={(s) => props.open('Transaction', { site: s.site, type: 'Expense' }, { expenseShift: s.id })} />;
@@ -207,7 +209,7 @@ export default function PPMSAppView() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="profile" onClick={() => go('My Profile')}><span className="avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></button>
+          <button className="profile" onClick={() => go('My Profile')}><span className="avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><small>{roleName(user.role)}</small></div></button>
           <button className="nav-item menu-signout" onClick={() => { setMenuOpen(false); setDialog({ type: 'logout' }); }}><LogOut size={17} /><span>Log out</span></button>
         </div>
       </aside>

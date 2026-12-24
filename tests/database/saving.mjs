@@ -60,7 +60,7 @@ const PET = await prod(ADMIN, 'Petrol', 'P', 'Petrol', '260.1234'), DSL = await 
 await no(ADMIN, 'same code', 'Product', { name: 'x', code: 'p', type: 'Petrol', price: 1 }, /code already exists/);
 await no(ADMIN, 'price of zero', 'Product', { name: 'x', code: 'z', type: 'Petrol', price: 0 }, /greater than zero/);
 await no(ADMIN, 'five decimals in a price', 'Product', { name: 'x', code: 'z', type: 'Petrol', price: '1.12345' }, /at most 4 decimal/);
-for (const k of ['Product', 'Price', 'Customer', 'Account', 'Facility', 'Vehicle', 'Reopen', 'Void', 'Reset password']) await no(M1, 'manager ' + k, k, { row: PET, name: 'x' }, forbidden);
+for (const k of ['Product', 'Customer', 'Account', 'Facility', 'Vehicle', 'Reopen', 'Void', 'Reset password']) await no(M1, 'manager ' + k, k, { row: PET, name: 'x' }, forbidden);
 const T1 = await ok(M1, 'manager adds tank', 'Tank', { name: 'T1', product: PET, capacity: 20000, opening: 9000 });
 await no(M1, 'same tank name', 'Tank', { name: 't1', product: PET, capacity: 20000, opening: 0 }, /already has a tank/);
 await no(M1, 'tank of oil', 'Tank', { name: 'T9', product: OIL, capacity: 20000, opening: 0 }, /fuel product/);
@@ -155,7 +155,7 @@ await no(ADMIN, 'price change below the meter', 'Price', { row: PET, newprice: 2
 await no(ADMIN, 'price change above the stock', 'Price', { row: PET, newprice: 270, ['snap_' + N1]: 90000 }, /more than the fuel left/);
 await ok(ADMIN, 'price change', 'Price', { row: PET, newprice: 270, ['snap_' + N1]: 1700, notes: 'OGRA' });
 w = await ws(M1); eq(w.meters.filter((m) => m.nozzle === N1).map((m) => [m.opening, m.closing, m.rate, m.final]), [[1000, 1700, 260.1234, true], [1700, 1700, 270, false]], 'readings split at the new price');
-eq(w.priceHistory, [], 'managers do not get price history'); eq(w.users.length, 1, 'managers get only themselves'); eq(w.settings.map((s) => s.name), ['North'], 'managers get only their site');
+eq(w.priceHistory.map((h) => [h.site, h.old, h.price, h.reason]), [['North', 260.1234, 270, 'OGRA']], 'managers get the price history of their own site'); eq(w.users.length, 1, 'managers get only themselves'); eq(w.settings.map((s) => s.name), ['North'], 'managers get only their site');
 eq((await as(M1, 'select * from audit_log')).length, 0, 'managers do not get change history');
 // Closing
 await no(M1, 'close with a reading missing', 'Close shift', { row: S1 }, /final reading/);
@@ -251,6 +251,41 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   await no(BOSS, 'fuel received in the future', 'Receipt', { ...del, ...at, product: fuel, tank, productQty: 10, date: day(1) }, /cannot be in the future/);
   await no(BOSS, 'packs received in the future', 'Receipt', { ...at, product: oil, qty: 1, party: 'X', reference: 'R', date: day(1) }, /cannot be in the future/);
   const w = await ws(BOSS); eq(w.receipts.filter((r) => r.status !== 'Void').length, 0, 'nothing half saved');
+}
+// Prices per site ---------------------------------------------------------------------------------------------------------
+{
+  const D = await ok(SUPER, 'fourth organization', 'Organization', { name: 'Delta', siteName: 'East' }); await ok(SUPER, 'its second site', 'Site', { organizationId: D, site: 'Hill' });
+  const HEAD = await person('head', 'Portal Admin', D), ME = await person('me', 'Operation Manager', D, 'East'), MH = await person('mh', 'Operation Manager', D, 'Hill');
+  const fuel = await ok(HEAD, 'fuel', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), oil = await ok(HEAD, 'oil', 'Product', { site: 'East', name: 'O', code: 'O', type: 'Lubricant', price: 10, stock: 10, stockWas: 0 });
+  const noz = {}, cash = {};
+  for (const site of ['East', 'Hill']) {
+    const tank = await ok(HEAD, 'tank ' + site, 'Tank', { site, name: 'T', product: fuel, capacity: 10000, opening: 5000 }); noz[site] = await ok(HEAD, 'nozzle ' + site, 'Nozzle', { site, name: 'N', tank, opening: 0 });
+    cash[site] = await ok(HEAD, 'cash ' + site, 'Account', { site, name: 'C', type: 'Cash', opening: 0 }); await ok(HEAD, 'shift ' + site, 'Open shift', { site, businessDate: day(0) });
+  }
+  const prices = async (who, id = fuel) => (await ws(who)).products.find((p) => p.id === id).priceBySite;
+  const rates = async (site) => (await ws(HEAD)).meters.filter((m) => m.nozzle === noz[site]).map((m) => [m.opening, m.closing, m.rate]);
+  await ok(MH, 'reading at Hill', 'Reading', { row: noz.Hill, closing: 40, testing: 0 });
+  await no(ME, 'manager price without the meter', 'Price', { row: fuel, newprice: 110 }, /Enter the reading for N at East/);
+  await no(ME, 'manager price of zero', 'Price', { row: fuel, newprice: 0 }, /greater than zero/);
+  await no(ME, 'price of another organization', 'Price', { row: PET, newprice: 1 }, forbidden);
+  await ok(ME, 'manager changes the price', 'Price', { row: fuel, newprice: 110, ['snap_' + noz.East]: 50, notes: 'Daily' });
+  eq(await prices(HEAD), { East: 110, Hill: 100 }, 'only that site changed'); eq(await prices(ME), { East: 110 }, 'a manager gets only their own price');
+  eq([await rates('East'), await rates('Hill')], [[[0, 50, 100], [50, 50, 110]], [[0, 40, 100]]], 'only that site has its readings split');
+  for (const priceSite of ['Hill', 'All Sites']) await ok(ME, 'manager asks for ' + priceSite, 'Price', { row: fuel, priceSite, site: 'Hill', newprice: 111, ['snap_' + noz.East]: 60, ['snap_' + noz.Hill]: 60 });
+  eq(await prices(HEAD), { East: 111, Hill: 100 }, 'and still only their own site changes'); eq((await rates('Hill')).length, 1, 'and the other readings are left alone');
+  eq((await ws(MH)).priceHistory, [], 'a manager does not see the other site in the history');
+  for (const t of ['site_prices', 'product_prices']) eq((await as(MH, `select 1 from ${t} where site_id is not null`)).length, 0, 'nor in ' + t);
+  await ok(ME, 'manager changes an oil price', 'Price', { row: oil, newprice: 12.5 });
+  const sale = await ok(ME, 'oil sale', 'Sale', { product: oil, qty: 2, method: 'Cash', account: cash.East }); eq((await ws(ME)).sales.find((x) => x.id === sale).rate, 12.5, 'sold at the price of the site');
+  await no(ME, 'manager edits a product', 'Product', { row: oil, name: 'x', code: 'x' }, forbidden); await no(ME, 'manager turns off a product', 'Status', { table: 'products', row: oil, active: false }, forbidden);
+  await no(HEAD, 'unknown site', 'Price', { row: fuel, priceSite: 'Moon', newprice: 5 }, /Choose a site/);
+  await ok(HEAD, 'admin changes one site', 'Price', { row: fuel, priceSite: 'Hill', newprice: 105, ['snap_' + noz.Hill]: 45 }); eq(await prices(HEAD), { East: 111, Hill: 105 }, 'admin changed Hill only');
+  await no(HEAD, 'all sites without every meter', 'Price', { row: fuel, priceSite: 'All Sites', newprice: 120, ['snap_' + noz.Hill]: 46 }, /Enter the reading for N at East/);
+  const all = { row: fuel, priceSite: 'All Sites', newprice: 120, newId: uuid(), notes: 'All', ['snap_' + noz.East]: 70, ['snap_' + noz.Hill]: 50 };
+  await ok(HEAD, 'admin changes all sites', 'Price', all); await ok(HEAD, 'the same change sent again', 'Price', all);
+  const w = await ws(HEAD); eq(w.priceHistory.filter((h) => h.reason === 'All').map((h) => [h.site, h.old, h.price]).sort(), [['East', 111, 120], ['Hill', 105, 120]], 'each site keeps its own old price, once');
+  eq([await prices(HEAD), w.products.find((p) => p.id === fuel).price], [{ East: 120, Hill: 120 }, 120], 'every site has the new price');
+  await ok(SUPER, 'a new site', 'Site', { organizationId: D, site: 'Lake' }); eq((await prices(HEAD)).Lake, 120, 'a new site starts at the shared price');
 }
 // Sign-in guards
 for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])

@@ -1,0 +1,423 @@
+/* Tank stock on the dashboard, and the daily report sheet. Colours come from the theme in style.css, text sizes from typography.css. */
+.stock-panel {
+  margin: 24px 0
+}
+
+.stock-table,
+.sheet-nozzles {
+  width: 100%;
+  font-variant-numeric: tabular-nums
+}
+
+.stock-table :is(th, td):nth-child(n+3),
+.sheet-nozzles :is(th, td):nth-child(n+2) {
+  text-align: right;
+  white-space: nowrap
+}
+
+.stock-table td small {
+  display: block;
+  color: var(--muted)
+}
+
+.stock-table td:nth-child(2) {
+  min-width: 170px
+}
+
+.stock-table tfoot td,
+.sheet-nozzles tfoot td {
+  font-weight: 600;
+  padding: 16px 20px;
+  background: var(--raised);
+  border-top: 1px solid var(--border)
+}
+
+.money-strip dt,
+.sheet-lines dt,
+.report-sheet>header dt {
+  text-transform: none
+}
+
+/* The tank lying on its side. The pale part is the fuel that left it. */
+.stock-level {
+  position: relative;
+  height: 12px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border)
+}
+
+.stock-level::before,
+.stock-level i {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--fuel)
+}
+
+.stock-level::before {
+  width: var(--from);
+  opacity: .28
+}
+
+.stock-level i {
+  width: var(--to)
+}
+
+.money-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--border)
+}
+
+.money-strip>div {
+  display: block;
+  padding: 18px 21px;
+  border: 0;
+  border-right: 1px solid var(--border)
+}
+
+.money-strip>div:last-child {
+  border-right: 0
+}
+
+.money-strip dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted)
+}
+
+.money-strip dd {
+  margin: 4px 0 0;
+  text-align: left;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere
+}
+
+.money-strip .money-split {
+  font-weight: 400;
+  color: var(--muted)
+}
+
+/* Day, site and shift for the report */
+.report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px
+}
+
+.report-bar :is(input, select) {
+  padding: 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text)
+}
+
+.report-days {
+  display: flex;
+  align-items: center;
+  gap: 4px
+}
+
+.report-days .icon-button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center
+}
+
+/* The sheet itself */
+.report-sheet {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 36px 40px 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--accent);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px #142c3014
+}
+
+.report-sheet>header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding-bottom: 24px
+}
+
+.report-sheet>header p {
+  color: var(--muted)
+}
+
+.report-sheet>header dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0
+}
+
+.report-sheet>header dl>div {
+  display: block;
+  padding: 0;
+  border: 0
+}
+
+.report-sheet>header :is(dt, dd) {
+  margin: 0;
+  text-align: left
+}
+
+.report-sheet>header dt,
+.sheet-totals span,
+.sheet-totals small,
+.sheet-none {
+  color: var(--muted)
+}
+
+.report-sheet>header dd span:not(.badge) {
+  display: block
+}
+
+.sheet-note {
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--amber-bg);
+  color: var(--amber)
+}
+
+.sheet-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 28px;
+  padding: 20px 24px;
+  border-radius: 6px;
+  background: var(--raised)
+}
+
+.sheet-totals>div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0
+}
+
+.sheet-totals strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere
+}
+
+.report-sheet section {
+  margin-top: 36px;
+  min-width: 0
+}
+
+.report-sheet h3 {
+  margin-bottom: 12px
+}
+
+.sheet-group th {
+  padding-top: 20px;
+  text-align: left;
+  color: var(--accent);
+  background: none
+}
+
+.sheet-group th span {
+  margin-left: 10px;
+  color: var(--muted);
+  font-weight: 400
+}
+
+.sheet-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px
+}
+
+.sheet-lines {
+  margin: 0
+}
+
+.sheet-lines dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px
+}
+
+.sheet-lines dt i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px
+}
+
+.sheet-lines dt small {
+  color: var(--muted)
+}
+
+.sheet-lines dd {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums
+}
+
+.sheet-lines .sheet-sum :is(dt, dd) {
+  font-weight: 600;
+  color: var(--text)
+}
+
+.report-sheet .money-strip {
+  border: 1px solid var(--border);
+  border-radius: 6px
+}
+
+@media(max-width:1100px) {
+  .money-strip,
+  .sheet-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+  }
+
+  .money-strip>div:nth-child(2) {
+    border-right: 0
+  }
+
+  .money-strip>div:nth-child(-n+2) {
+    border-bottom: 1px solid var(--border)
+  }
+}
+
+@media(max-width:767px) {
+  .report-sheet {
+    padding: 24px 16px 28px
+  }
+
+  .sheet-pair {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .sheet-totals {
+    padding: 16px
+  }
+
+  .report-bar>select {
+    flex: 1 1 140px;
+    min-width: 0
+  }
+}
+
+/* Where the tables have no room, each tank and nozzle becomes a small block, so nothing scrolls sideways. */
+.stock-panel,
+.report-sheet section {
+  container-type: inline-size
+}
+
+@container (max-width: 760px) {
+  .stock-table,
+  .sheet-nozzles {
+    display: block;
+    min-width: 0
+  }
+
+  .stock-table thead,
+  .sheet-nozzles thead {
+    display: none
+  }
+
+  :is(.stock-table, .sheet-nozzles) :is(tbody, tfoot) {
+    display: block
+  }
+
+  :is(.stock-table, .sheet-nozzles) tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(130px, 45%), 1fr));
+    gap: 10px 16px;
+    padding: 16px;
+    border-bottom: 1px solid var(--border)
+  }
+
+  .report-sheet :is(.stock-table, .sheet-nozzles) tr {
+    padding: 16px 0
+  }
+
+  :is(.stock-table, .sheet-nozzles) tfoot tr {
+    padding: 16px;
+    background: var(--raised)
+  }
+
+  :is(.stock-table, .sheet-nozzles) :is(td, th):nth-child(n) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere
+  }
+
+  :is(.stock-table, .sheet-nozzles) :is(td:first-child, th),
+  .stock-table tbody td:nth-child(2) {
+    grid-column: 1 / -1
+  }
+
+  :is(.stock-table, .sheet-nozzles) td:empty {
+    display: none
+  }
+
+  :is(.stock-table, .sheet-nozzles) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-weight: 400
+  }
+
+  .stock-table td[data-label=Level]::before {
+    content: none
+  }
+}
+
+@media(max-width:420px) {
+  .sheet-totals,
+  .money-strip {
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .money-strip>div {
+    border-right: 0
+  }
+
+  .money-strip>div:nth-child(3) {
+    border-bottom: 1px solid var(--border)
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* The fuel drops from the opening level to the closing level. It plays once for each day shown. */
+  .stock-level i {
+    animation: stock-drop 1.1s .15s cubic-bezier(.3, .8, .3, 1) both
+  }
+
+  .report-sheet {
+    animation: sheet-in .28s cubic-bezier(.2, .8, .3, 1)
+  }
+}
+
+@keyframes stock-drop {
+  from {
+    width: var(--from)
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0
+  }
+}

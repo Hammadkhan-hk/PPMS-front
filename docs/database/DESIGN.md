@@ -41,7 +41,8 @@ Also new: a customer, account, facility, tank or nozzle stays at the site it was
 `save()` checks the role and site, then takes a lock on the site so two people cannot spend the same money or stock at once. It then runs the rules for that form:
 
 - Opening a shift carries forward the last meters and dips. Closing needs a final reading for each active nozzle and a dip for each active tank.
-- A price change splits the readings in open shifts at the meter figure given.
+- A price change splits the readings in open shifts at the meter figure given, at the sites it applies to.
+- `site_prices` holds a site's own price. A site without one uses `products.price`. Changing all sites sets `products.price` and clears the site prices. The history has one line per site.
 - Credit limits, account balances, amounts owed, rent left to pay, tank capacity, tank stock and lubricant stock are checked before anything is saved.
 - Collections and credit sales cannot be more than the shift's fuel revenue.
 - A void follows the same limits: it is refused when an account, a tank or an amount owed would end up below zero.

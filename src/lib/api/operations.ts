@@ -1,4 +1,4 @@
-import { liters, revenue, type Row } from './model';
+import { liters, money, revenue, type Row } from './model';
 
 export const fuelKind = (product: Row) => 'Receive ' + (product.category === 'Lubricant' ? 'Lubricants' : product.fuelType);
 
@@ -14,6 +14,15 @@ export function lastOperatingDay(shifts: Row[], site: string) {
 
 /** Packs of a lubricant at one site. */
 export const siteStock = (product: Row, site: string): number => product.stockBySite?.[site] ?? 0;
+
+/** A product's price at one site. */
+export const priceAt = (product: Row, site: string): number => product.priceBySite?.[site] ?? product.price;
+/** The price at the chosen site. For all sites: one price when they agree, otherwise each site's own. */
+export function priceText(product: Row, site = 'All Sites'): string {
+  const prices: [string, number][] = Object.entries(product.priceBySite || {});
+  if (site !== 'All Sites' || new Set(prices.map(([, price]) => price)).size < 2) return money(site === 'All Sites' ? prices[0]?.[1] ?? product.price : priceAt(product, site));
+  return prices.map(([name, price]) => `${name}: ${money(price)}`).join(' · ');
+}
 
 /** Fuel deliveries still waiting for their bill. */
 export const unbilledDeliveries = (db: Row, site: string): Row[] =>

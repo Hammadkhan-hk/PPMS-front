@@ -1,16 +1,17 @@
 # PPMS role access
 
-This file is the source of truth for what each role can see and do. If the app and this file disagree, the app is wrong. Agreed by the product owner on 22 December 2026, with Admin control of managers' passwords and status added the same day.
+This file is the source of truth for what each role can see and do. If the app and this file disagree, the app is wrong. Agreed by the product owner on 22 December 2026, with Admin control of managers' passwords and status added the same day, and price changes by Site Managers on 24 December 2026.
 
 To change a role, edit the table here first, then `src/lib/api/permissions.ts`, then record it in `docs/CHANGELOG.md`.
 
-| Feature | Super Admin | Admin | Operation Manager |
+| Feature | Super Admin | Admin | Site Manager |
 | --- | --- | --- | --- |
 | Works in | All organizations, by switching | Own organization, all its sites | Own site only |
 | Organizations | Full | None | None |
 | Users | Full | View, edit own profile, set a manager's password, turn a manager off or on | Edit own profile |
 | Sites and site settings | Full | View | None |
-| Products and prices | Full | Full | View |
+| Products | Full | Full | View |
+| Prices | Full, one site or all | Full, one site or all | Change, own site |
 | Tanks and nozzles setup | Full | Full | Full, own site |
 | Meter readings and tank dips | Full | Full | Add and edit while the shift is open |
 | Open and close shift | Full | Full | Yes |
@@ -24,14 +25,14 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 | Dashboard and reports | All organizations | Own organization | Own site |
 | Change history | All organizations | Own organization | None |
 
-"Admin" is called Portal Admin on screen and in the code.
+"Admin" is called Portal Admin on screen and in the code. "Site Manager" was called Operation Manager until 24 December 2026; the database and the code still store the old name (`operation_manager`, 'Operation Manager').
 
 ## Rules that apply to every role
 
 - "Full" means add, edit and turn off. Posted entries are voided and stay on record.
 - Only a tank with no nozzle and no past records can be deleted. Every other tank, and every nozzle, can be turned off, so old reports stay correct.
 - A new user chooses their own password from a welcome email. Only the Super Admin can send it, and only until the person has signed in.
-- Everyone changes their own password from My profile. The Super Admin can set a password for anyone else. An Admin can do it only for Operation Managers in their own organization, and cannot add users or change their name, email, role or site.
+- Everyone changes their own password from My profile. The Super Admin can set a password for anyone else. An Admin can do it only for Site Managers in their own organization, and cannot add users or change their name, email, role or site.
 - An inactive user cannot sign in. Neither can anyone in an inactive organization.
 
 ## How the limits are enforced
