@@ -6,6 +6,7 @@ import { moneyFlow, stockRows } from '@/lib/api/stockReport';
 import { isManager } from '@/lib/api/permissions';
 import { formatDate, formatRange, plural } from '@/lib/utils';
 import { DataTable, PageHeading, Stats } from '@/components/ui/Display';
+import { PageView } from '@/components/ui/PageContent';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { FuelSalesChart, RevenueBreakdown, SalesByProduct } from '../Charts';
 import { DashboardReport } from '../DashboardReportView';
@@ -34,9 +35,9 @@ export function DashboardPage({ page, period, setPeriod, range, openSite }: Prop
       <div className="period-tabs">{periods.map((name) => <button key={name} aria-pressed={period === name} className={period === name ? 'selected' : ''} onClick={() => setPeriod(name)}>{name}</button>)}</div>
       <div className="date-display">{period === 'Custom range' ? <DateInputs filters={page.filters} setFilters={page.setFilters} /> : <><CalendarDays size={15} />{label}</>}</div>
     </div>
-    {valid
+    <PageView soft view={period + label}>{valid
       ? <Figures page={page} dates={dates} label={label} openSite={openSite} />
-      : <p role="status" className="info-box">{closedDay ? 'No shift has been closed yet. Close a shift, or choose other dates, to see figures here.' : 'Choose a start date and an end date.'}</p>}
+      : <p role="status" className="info-box">{closedDay ? 'No shift has been closed yet. Close a shift, or choose other dates, to see figures here.' : 'Choose a start date and an end date.'}</p>}</PageView>
   </>;
 }
 

@@ -6,6 +6,7 @@ import {fuelKind,fuelReceiptAmounts} from '@/lib/api/operations';
 import {formatDate,today} from '@/lib/utils';
 import {Details,FormError,PageHeading} from '@/components/ui/Display';
 import {Drawer} from '@/components/ui/Drawer';
+import {Select} from '@/components/ui/Select';
 
 const fmt=(value:any)=>value==null?'—':Number(value).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:3});
 function fuelColumns(r:Row) {
@@ -54,12 +55,12 @@ function ReceiptDrawer({db,site,sites,kind,record,close,save,notify}:OpsProps & 
   }
   return <Drawer title={record.id?'Receipt details':kind} closeOnOutsideClick={!!record.id} onClose={close}>
     {record.id?<div className="drawer-body"><Details items={Object.entries({...(!packs?fuelColumns(record):{}),'Delivery reference':record.reference||'—','Order reference':record.orderRef||'—',Supplier:record.party||'—',Site:record.site,'Receiving date':formatDate(record.date),'Operating shift':formatDate(db.shifts.find((x:Row)=>x.id===record.shift)?.date),Product:record.productName,[packs?'Pack size':'Destination tank']:packs?record.pack:record.tankName,Received:record.qty+(packs?' packs':' L'),Status:record.status})}/></div>:
-    <form onSubmit={submit}><div className="drawer-body"><label className="field">Site<select value={station} onChange={e=>setStation(e.target.value)}>{(site==='All Sites'?sites:[site]).map(s=><option key={s}>{s}</option>)}</select></label><p className="helper">{shift?'Goes into the open shift for '+shift.date+'.':'Open a shift for this site before receiving stock.'}</p>
+    <form onSubmit={submit}><div className="drawer-body"><label className="field">Site<Select value={station} onChange={setStation} options={site==='All Sites'?sites:[site]}/></label><p className="helper">{shift?'Goes into the open shift for '+shift.date+'.':'Open a shift for this site before receiving stock.'}</p>
     <label className="field">{packs?'Supplier':'Supplier (optional)'}<input name="party" required={packs}/></label><label className="field">{packs?'Delivery reference':'Delivery reference (optional)'}<input name="reference" required={packs}/></label><label className="field">{packs?'Order reference (optional)':'Order number'}<input name="orderRef" required={!packs}/></label>
     {!packs&&<><label className="field">Vehicle number<input name="vehicleNumber" required/></label><label className="field">Invoice number<input name="invoiceNumber" required/></label></>}
     <label className="field">Receiving date<input type="date" name="date" required max={today()} defaultValue={today()}/></label>
-    <label className="field">Product<select required value={product} onChange={e=>setProduct(e.target.value)}><option value="">Select product</option>{products.map((p:Row)=><option key={p.id} value={p.id}>{p.name}{packs?' · '+p.pack:''}</option>)}</select></label>
-    {!packs&&<label className="field">Destination tank<select key={station+product} name="tank" required defaultValue=""><option value="">Select tank</option>{tanks.map((t:Row)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+    <label className="field">Product<Select required value={product} onChange={setProduct} placeholder="Choose a product" options={products.map((p:Row)=>({id:p.id,name:p.name,note:packs?p.pack:undefined}))}/></label>
+    {!packs&&<label className="field">Destination tank<Select key={station+product} name="tank" required placeholder="Choose a tank" options={tanks.map((t:Row)=>({id:t.id,name:t.name}))}/>{product&&!tanks.length&&<small className="helper">No tank at this site holds this fuel.</small>}</label>}
     {packs?<label className="field">Packs received<input name="qty" type="number" required min={1} step={1}/></label>:<>
     {quantityField('Product quantity (L)','productQty',0.001)}
     <label className="field">TL arrival time<input name="arrivalTime" type="time" required/></label>

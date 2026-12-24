@@ -82,6 +82,8 @@ input[type=date],
 }
 
 .field,
+.select-list,
+.open-now,
 .sales-filters label,
 .report-filter label {
     font-size: var(--text-label);
@@ -123,7 +125,8 @@ button,
 .profile strong,
 .breadcrumb,
 .breadcrumb strong,
-.site-select select,
+.select-button,
+.site-select strong,
 .date-display,
 .stat-label,
 .split-name,
@@ -136,6 +139,7 @@ button,
 
 small,
 .small,
+.select-list li small,
 .money-strip dt,
 .money-strip .money-split,
 .sheet-totals span,
@@ -186,6 +190,11 @@ footer,
     font-size: var(--text-metric);
     line-height: 1.2;
     font-variant-numeric: tabular-nums
+}
+
+/* A long amount gets a little smaller instead of breaking after "Rs". */
+.stat-value {
+    font-size: clamp(1.125rem, 11.4cqi, var(--text-metric))
 }
 
 .stat-value small {
@@ -328,6 +337,7 @@ input[type=radio] {
     .topbar {
         height: auto;
         min-height: 72px;
+        padding-block: .625rem;
         gap: .5rem;
         flex-wrap: wrap
     }

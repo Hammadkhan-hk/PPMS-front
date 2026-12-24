@@ -3,6 +3,7 @@ import { number, type Row } from '@/lib/api/model';
 import { canUse } from '@/lib/api/permissions';
 import type { FormDialog } from '../RecordDialog';
 import { Badge } from '@/components/ui/Display';
+import { Select } from '@/components/ui/Select';
 
 export type Filters = { search: string; status: string; period: string; from: string; to: string };
 
@@ -53,10 +54,9 @@ export function FilterBar({ filters, setFilters, statuses = [], dates = false }:
     <div className="filterbar">
       <label className="search-box"><Search size={16} /><input aria-label="Search" placeholder="Search" value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} /></label>
       <div className="filter-right">
-        {!!statuses.length && <select aria-label="Status" value={filters.status} onChange={(e) => setFilters({ status: e.target.value })}>{['All statuses', ...statuses].map((name) => <option key={name}>{name}</option>)}</select>}
+        {!!statuses.length && <Select aria-label="Status" value={filters.status} onChange={(name) => setFilters({ status: name })} options={['All statuses', ...statuses]} />}
         {dates && <>
-          <CalendarDays size={16} aria-hidden="true" />
-          <select aria-label="Dates" value={filters.period} onChange={(e) => setFilters({ period: e.target.value })}>{periods.map((name) => <option key={name}>{name}</option>)}</select>
+          <Select aria-label="Dates" icon={CalendarDays} value={filters.period} onChange={(period) => setFilters({ period })} options={periods} />
           {filters.period === 'Custom range' && <DateInputs filters={filters} setFilters={setFilters} />}
         </>}
       </div>
@@ -65,11 +65,11 @@ export function FilterBar({ filters, setFilters, statuses = [], dates = false }:
 }
 
 export function DateInputs({ filters, setFilters }: Pick<PageProps, 'filters' | 'setFilters'>) {
-  return <>
+  return <div className="date-range">
     <input aria-label="Start date" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilters({ from: e.target.value })} />
     <span>to</span>
     <input aria-label="End date" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilters({ to: e.target.value })} />
-  </>;
+  </div>;
 }
 
 export function ExportButton({ onClick }: { onClick: () => void }) {

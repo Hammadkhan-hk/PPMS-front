@@ -2,9 +2,11 @@ import { Search, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 const greenStatuses = new Set(['Open', 'Active', 'Paid', 'Posted', 'Occupied', 'Done']);
 const redStatuses = new Set(['Void', 'Overdue', 'Inactive']);
+/** Finished and in order, so nothing to look into. */
+const quietStatuses = new Set(['Closed']);
 
 export function Badge({ children }: { children: string }) {
-  const tone = greenStatuses.has(children) ? 'green' : redStatuses.has(children) ? 'red' : 'amber';
+  const tone = greenStatuses.has(children) ? 'green' : redStatuses.has(children) ? 'red' : quietStatuses.has(children) ? 'quiet' : 'amber';
   return <span className={'badge ' + tone}><i />{children}</span>;
 }
 

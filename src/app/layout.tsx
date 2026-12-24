@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { StoreProvider } from '@/store/provider';
 import '@/style.css';
 import '@/report.css';
+import '@/select.css';
 import '@/typography.css';
 import '@/login.css';
 import '@/motion.css';

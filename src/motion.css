@@ -135,6 +135,82 @@
     }
   }
 
+  /* The line under a page's tabs slides to the chosen one. */
+  .tabs button {
+    transition: color .2s
+  }
+
+  @supports (anchor-scope: --tab) {
+    .tabs {
+      position: relative;
+      anchor-scope: --tab
+    }
+
+    .tabs button.active {
+      anchor-name: --tab;
+      border-color: transparent
+    }
+
+    .tabs:has(.active)::after {
+      content: "";
+      position: absolute;
+      position-anchor: --tab;
+      left: anchor(left);
+      right: anchor(right);
+      bottom: anchor(bottom);
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: left .38s cubic-bezier(.3, .9, .3, 1), right .38s cubic-bezier(.3, .9, .3, 1)
+    }
+  }
+
+  /* Details unfold instead of jumping open. */
+  @supports selector(::details-content) {
+    details {
+      interpolate-size: allow-keywords
+    }
+
+    details::details-content {
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: height .3s cubic-bezier(.2, .75, .25, 1), opacity .25s, content-visibility .3s allow-discrete
+    }
+
+    details[open]::details-content {
+      height: auto;
+      opacity: 1
+    }
+
+    .expense-disclosure-total svg {
+      transition: transform .25s
+    }
+  }
+
+  /* Small cards lift under the pointer and their line runs along the top. The entrance itself is in PageContent.tsx. */
+  :is(.stat, .tank-card, .site-card)::before {
+    transition: transform .35s cubic-bezier(.3, .9, .3, 1)
+  }
+
+  .stat,
+  .tank-card,
+  .site-card {
+    transition: transform .2s ease, border-color .2s, box-shadow .2s
+  }
+
+  @media (hover: hover) {
+    :is(.stat, .tank-card, .site-card):hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      box-shadow: 0 10px 24px -14px #142c3059
+    }
+
+    :is(.stat, .tank-card, .site-card):hover::before {
+      transform: none
+    }
+  }
+
   /* Buttons give a little when pressed. */
   .button,
   .login-submit {

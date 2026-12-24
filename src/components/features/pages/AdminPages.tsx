@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Eye, KeyRound, MapPin, Pencil, Power, Settings } from 'lucide-react';
+import { Building2, Check, Eye, KeyRound, MapPin, Pencil, Power, Settings } from 'lucide-react';
 import { loadHistory } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
 import { canManageUser, canUse, isSuperAdmin, roleName } from '@/lib/api/permissions';
@@ -26,7 +26,8 @@ export function OrganizationsPage({ page, openOrganization }: { page: PageProps;
             <button title="View" aria-label={'View ' + o.name} onClick={() => page.view({ ...o, sites: full.settings.filter((s: Row) => s.organizationId === o.id).map((s: Row) => s.name).join(', ') || 'None', users: count('users', o.id) })}><Eye size={16} /></button>
             <button title="Edit" aria-label={'Edit ' + o.name} onClick={() => page.open('Organization', o)}><Pencil size={15} /></button>
             <button title={o.status === 'Active' ? 'Disable' : 'Enable'} aria-label={(o.status === 'Active' ? 'Disable ' : 'Enable ') + o.name} onClick={() => page.toggle('organizations', o)}><Power size={15} /></button>
-            <button className="button" disabled={o.status !== 'Active'} onClick={() => openOrganization(o.id)}>Switch to this</button>
+            {o.id === page.db.activeOrganizationId ? <span className="open-now"><Check size={16} />Open now</span>
+              : <button className="button" disabled={o.status !== 'Active'} onClick={() => openOrganization(o.id)}>Switch to this</button>}
           </div>] }))} />
     </section>
   </>;
@@ -39,7 +40,7 @@ export function UsersPage({ page }: { page: PageProps }) {
   const users: Row[] = shown.map((s) => db.users.find((u: Row) => u.id === s.id));
   const superAdmin = isSuperAdmin(account);
   return <>
-    <PageHeading title="User Management" note={superAdmin ? undefined : 'You can set a new password for your managers, or disable them. The SuperAdmin adds and edits accounts.'}>
+    <PageHeading title="User Management" note={superAdmin ? undefined : 'You can set a new password for your managers, or disable them. The Super Admin adds and edits accounts.'}>
       <ExportButton onClick={() => page.exportRows('users', shown)} />
       <AddButton page={page} kind="User" label="Add user" row={{ organizationId: page.db.activeOrganizationId }} />
     </PageHeading>
@@ -47,7 +48,7 @@ export function UsersPage({ page }: { page: PageProps }) {
       <FilterBar {...page} statuses={enabled} />
       <DataTable headers={['User', 'Role', 'Organization', 'Site', 'Phone', 'Status', 'Actions']} empty="No users yet."
         rows={users.map((u) => ({ key: u.id, cells: [
-          <div key="u" className="station-cell"><span className="avatar">{initials(u.name)}</span><TwoLines main={u.name} small={u.email} /></div>,
+          <div key="u" className="station-cell"><span className="avatar">{initials(u.name)}</span><div><TwoLines main={u.name} small={u.email} /></div></div>,
           roleName(u.role), nameOf(full.organizations, u.organizationId), u.site || 'All sites', u.phone || '—', <span key="s">{status(u)}</span>,
           <RowActions key="a" page={page} row={u} kind="User" table="users" canDisable={canManageUser(account, u)}>
             {canManageUser(account, u) && <button title="Set new password" aria-label={'Set new password for ' + u.name} onClick={() => page.open('Reset password', u)}><KeyRound size={15} /></button>}
@@ -62,7 +63,7 @@ export function SitesPage({ page }: { page: PageProps }) {
   const sites: Row[] = db.settings.filter((s: Row) => site === 'All Sites' || s.site === site);
   const managers = (name: string) => db.users.filter((u: Row) => u.role === 'Operation Manager' && u.site === name && u.status === 'Active').map((u: Row) => u.name).join(', ');
   return <>
-    <PageHeading title="Site Settings" note={canUse(page.account, 'Site') ? undefined : 'Only the SuperAdmin can add or change sites.'}>
+    <PageHeading title="Site Settings" note={canUse(page.account, 'Site') ? undefined : 'Only the Super Admin can add or change sites.'}>
       <ExportButton onClick={() => page.exportRows('sites', sites)} />
       <AddButton page={page} kind="Site" label="Add site" />
     </PageHeading>

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, MapPin } from 'lucide-react';
 import { money, number, type Row } from '@/lib/api/model';
 import { isManager } from '@/lib/api/permissions';
 import { dailyReport, reportDays, type DailyReport } from '@/lib/api/stockReport';
 import { formatDate, formatTime, today } from '@/lib/utils';
 import { Badge, PageHeading } from '@/components/ui/Display';
 import { RollingFigure } from '@/components/ui/RollingFigure';
+import { Select } from '@/components/ui/Select';
 import { MoneyStrip, StockTable } from '../StockSummary';
 import type { PageProps } from './shared';
 
@@ -45,9 +46,9 @@ export function DailyReportPage({ page }: { page: PageProps }) {
         <input type="date" aria-label="Report date" value={date} max={today()} onChange={(e) => e.target.value && setPicked(e.target.value)} />
         <button className="icon-button" aria-label="Later day" title="Later day" disabled={!newer} onClick={() => setPicked(newer!)}><ChevronRight size={19} /></button>
       </div>
-      {!isManager(account) && page.site === 'All Sites' && sites.length > 1 && <select aria-label="Report site" value={site} onChange={(e) => { setChosen(e.target.value); setPicked(''); }}>{sites.map((name) => <option key={name}>{name}</option>)}</select>}
-      {report.day.length > 1 && <select aria-label="Report shift" value={report.shifts.length === 1 ? report.shifts[0].id : ''} onChange={(e) => setShiftId(e.target.value)}>
-        <option value="">All {report.day.length} shifts</option>{report.day.map((s, i) => <option key={s.id} value={s.id}>Shift {i + 1}, {formatTime(s.start)}</option>)}</select>}
+      {!isManager(account) && page.site === 'All Sites' && sites.length > 1 && <Select aria-label="Report site" icon={MapPin} value={site} onChange={(name) => { setChosen(name); setPicked(''); }} options={sites} />}
+      {report.day.length > 1 && <Select aria-label="Report shift" value={report.shifts.length === 1 ? report.shifts[0].id : ''} onChange={setShiftId}
+        options={[{ id: '', name: `All ${report.day.length} shifts` }, ...report.day.map((s, i) => ({ id: s.id, name: `Shift ${i + 1}`, note: formatTime(s.start) }))]} />}
     </div>
     {report.shifts.length
       ? <Sheet key={site + date + report.shifts.length} db={db} report={report} />

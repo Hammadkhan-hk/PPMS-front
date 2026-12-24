@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Bell, Building2, Check, ChevronRight, ClipboardList, Droplets, FileText, Fuel, History, LayoutDashboard, LogOut, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Bell, Building2, Check, ClipboardList, Droplets, FileText, Fuel, History, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { usePPMSViewModel } from '@/hooks/usePPMSViewModel';
 import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
@@ -10,6 +10,8 @@ import { presetRange } from '@/lib/api/reportRange';
 import { initials, toCsv, today } from '@/lib/utils';
 import { FormError, PageHeading } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
+import { PageContent } from '@/components/ui/PageContent';
+import { Select } from '@/components/ui/Select';
 import { AlertsDialog, DetailsDialog, LedgerDialog, siteAlerts } from './InfoDialogs';
 import { LoginScreen } from './LoginScreen';
 import { LogoutDialog } from './LogoutDialog';
@@ -224,18 +226,18 @@ export default function PPMSAppView() {
           <div className="topbar-right">
             {themeSwitch}
             <div className="site-select">
-              {superAdmin && <><select aria-label="Organization" value={organizationId || ''} onChange={(e) => switchOrganization(e.target.value)}>{activeOrganizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select><ChevronRight size={13} aria-hidden="true" /></>}
-              {manager ? <strong>{site}</strong> : <select aria-label="Site" value={site} onChange={(e) => setChosenSite(e.target.value)}><option value={allSites}>All sites</option>{sites.map((name) => <option key={name}>{name}</option>)}</select>}
+              {superAdmin && <Select aria-label="Organization" icon={Building2} value={organizationId || ''} onChange={switchOrganization} options={activeOrganizations.map((o) => ({ id: o.id, name: o.name }))} />}
+              {manager ? <strong><MapPin size={16} aria-hidden="true" />{site}</strong> : <Select aria-label="Site" icon={MapPin} value={site} onChange={setChosenSite} options={[{ id: allSites, name: 'All sites' }, ...sites]} />}
             </div>
             <span className="topbar-divider" />
             <button className="notification-button" aria-label={hasAlerts ? 'Alerts, new' : 'Alerts'} title="Alerts" onClick={() => setDialog({ type: 'alerts' })}><Bell size={18} />{hasAlerts && <i />}</button>
           </div>
         </header>
-        <main className="content">
+        <PageContent page={page} site={organizationId + site}>
           {stale && <p className="info-box" role="status">These figures may be out of date, because PPMS could not be reached. <button className="text-button" onClick={() => refresh().catch(() => {})}>Refresh</button></p>}
           <div className="print-identity"><BrandLogo />Petrol Pump Management System</div>
           {screen()}
-        </main>
+        </PageContent>
         <footer>
           <span>Copyright © {today().slice(0, 4)} PPMS. All rights reserved.</span>
           <strong>Every litre counted. Every rupee clear.</strong>

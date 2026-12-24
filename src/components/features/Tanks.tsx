@@ -3,6 +3,7 @@ import { Droplets, Eye, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { hasHistory } from '@/lib/api/operations';
 import { Badge, Details, FormError, PageHeading } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
+import { Select } from '@/components/ui/Select';
 import type { OpsProps } from './ShiftSales';
 import { Row } from '@/lib/api/model';
 
@@ -42,8 +43,8 @@ function TankDialog({ db, site, sites, save, notify, editor, close }: OpsProps &
     ]}/></div> : <form onSubmit={submit}><div className="drawer-body">
       {mode === 'delete' ? <p>{locked ? 'This tank has a nozzle or past records linked to it, so it cannot be deleted.' : 'Delete ' + tank?.name + ' from ' + tank?.site + '?'}</p> : <>
         <label className="field">Tank name<input name="name" required autoFocus defaultValue={tank?.name} maxLength={100}/></label>
-        <label className="field">Site<select name="site" required defaultValue={tank?.site || (site === 'All Sites' ? sites[0] : site)}>{sites.map(s => <option key={s} disabled={!!tank && s !== tank.site}>{s}</option>)}</select></label>
-        <label className="field">Fuel product<select name="product" required defaultValue={tank?.product || ''}><option value="" disabled>Select fuel</option>{fuels.map((p: Row) => <option key={p.id} value={p.id} disabled={locked && p.id !== tank?.product}>{p.name}</option>)}</select></label>
+        <label className="field">Site<Select name="site" required defaultValue={tank?.site || (site === 'All Sites' ? sites[0] : site)} options={sites.map(s => ({ id: s, name: s, disabled: !!tank && s !== tank.site }))}/></label>
+        <label className="field">Fuel product<Select name="product" required defaultValue={tank?.product} placeholder="Choose a fuel" options={fuels.map((p: Row) => ({ id: p.id, name: p.name, disabled: locked && p.id !== tank?.product }))}/></label>
         <label className="field">Capacity (L)<input name="capacity" type="number" required min="0.001" step="any" defaultValue={tank?.capacity}/></label>
         <label className="field">Opening stock (L)<input name="opening" type="number" required disabled={locked} min="0" step="any" defaultValue={tank?.opening ?? 0}/></label>
         {locked && <p className="helper">This tank already has records, so only its name and capacity can change.</p>}
@@ -66,7 +67,7 @@ export function Tanks(props: OpsProps & { toggle: (tank: Row) => void }) {
         <td>{tank.site}</td><td>{db.products.find((p: Row) => p.id === tank.product)?.name}</td><td>{tank.capacity.toLocaleString()}</td><td>{tank.opening.toLocaleString()}</td><td><Badge>{tank.status || 'Active'}</Badge></td>
         <td><div className="row-actions">{([['view',Eye],['edit',Pencil],['delete',Trash2]] as const).map(([mode,Icon]) => <button key={mode} title={{view:'View tank',edit:'Edit tank',delete:'Delete tank'}[mode]} aria-label={mode + ' ' + tank.name + ' at ' + tank.site} onClick={() => setEditor({mode,tank})}><Icon size={16}/></button>)}<button title={tank.status === 'Inactive' ? 'Enable tank' : 'Disable tank'} aria-label={(tank.status === 'Inactive' ? 'Enable ' : 'Disable ') + tank.name + ' at ' + tank.site} onClick={() => props.toggle(tank)}><Power size={16}/></button></div></td>
       </tr>)}
-      {!tanks.length && <tr><td colSpan={7}>No tanks here yet. Add a tank first, then its nozzles.</td></tr>}
+      {!tanks.length && <tr><td colSpan={7}><div className="empty"><Droplets size={24}/><p>No tanks here yet. Add a tank first, then its nozzles.</p></div></td></tr>}
     </tbody></table></div></section>
     {editor && <TankDialog {...props} editor={editor} close={() => setEditor(null)}/>}
   </>;

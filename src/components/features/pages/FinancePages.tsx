@@ -5,6 +5,9 @@ import { priceAt, priceText, siteStock } from '@/lib/api/operations';
 import { canUse } from '@/lib/api/permissions';
 import { formatDate } from '@/lib/utils';
 import { Badge, DataTable, PageHeading, Stats } from '@/components/ui/Display';
+import { PageView } from '@/components/ui/PageContent';
+import { Swap } from '@/components/ui/Swap';
+import { Tabs } from '@/components/ui/Tabs';
 import { AddButton, ExportButton, FilterBar, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
 
 type Range = { from: string; to: string };
@@ -14,7 +17,8 @@ const enabled = ['Active', 'Inactive'];
 
 export function ProductsPage({ page }: { page: PageProps }) {
   const { db } = page;
-  const [tab, setTab] = useState('Fuel');
+  const names = ['Fuel', 'Lubricants', 'Price history'];
+  const [tab, setTab] = useState(names[0]);
   const products = listed(page, db.products.filter((p: Row) => (p.category === 'Lubricant') === (tab === 'Lubricants')));
   const history = db.priceHistory.filter((r: Row) => page.site === 'All Sites' || r.site === 'All sites' || r.site === page.site);
   const exported = () => tab === 'Price history' ? history.map((r: Row) => ({ ...r, product: nameOf(db.products, r.product) }))
@@ -24,8 +28,8 @@ export function ProductsPage({ page }: { page: PageProps }) {
       <ExportButton onClick={() => page.exportRows(tab === 'Price history' ? 'price-history' : 'products', exported())} />
       <AddButton page={page} kind="Product" label="Add product" />
     </PageHeading>
-    <div className="tabs">{['Fuel', 'Lubricants', 'Price history'].map((name) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
-    <section className="panel">
+    <Tabs names={names} value={tab} onChange={setTab} />
+    <section className="panel"><Swap view={tab} order={names}>
       {tab === 'Price history'
         ? <DataTable headers={['Product', 'Site', 'Old price', 'New price', 'Changed on', 'Reason']} empty="No price changes yet."
           rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), r.site, money(r.old), money(r.price), r.at, r.reason] }))} />
@@ -35,7 +39,7 @@ export function ProductsPage({ page }: { page: PageProps }) {
             rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${packsAt(page.site, p)} in stock`, <strong key="p">{priceText(p, page.site)}</strong>, status(p),
               <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p, { site: page.site })}>Change price</button>}</RowActions>] }))} />
         </>}
-    </section>
+    </Swap></section>
   </>;
 }
 
@@ -139,10 +143,10 @@ export function CustomersPage({ page }: { page: PageProps }) {
   const { db } = page;
   const [openId, setOpenId] = useState('');
   const chosen = db.customers.find((c: Row) => c.id === openId);
-  if (chosen) return <CustomerDetail page={page} customer={chosen} back={() => setOpenId('')} />;
+  if (chosen) return <PageView view={chosen.id}><CustomerDetail page={page} customer={chosen} back={() => setOpenId('')} /></PageView>;
 
   const customers = listed(page, db.customers);
-  return <>
+  return <PageView view="list">
     <PageHeading title="Customers">
       <ExportButton onClick={() => page.exportRows('customers', customers.map((c) => ({ ...c, outstanding: outstanding(db, c) })))} />
       <AddButton page={page} kind="Customer" label="Add customer" />
@@ -155,9 +159,9 @@ export function CustomersPage({ page }: { page: PageProps }) {
     <section className="panel">
       <FilterBar {...page} statuses={enabled} />
       <DataTable headers={['Customer', 'Contact', 'Site', 'Vehicles', 'Credit limit', 'Owes', 'Status', 'Actions']} empty="No customers here yet."
-        rows={customers.map((c) => ({ key: c.id, cells: [<button key="n" className="text-button" onClick={() => setOpenId(c.id)}>{c.name}</button>, <TwoLines key="c" main={c.contact} small={c.phone} />, c.site, c.vehicles?.length || 0, money(c.limit), <strong key="o">{money(outstanding(db, c))}</strong>, status(c), <RowActions key="a" page={page} row={c} kind="Customer" table="customers" />] }))} />
+        rows={customers.map((c) => ({ key: c.id, cells: [<button key="n" className="text-button customer-name" onClick={() => setOpenId(c.id)}>{c.name}</button>, <span key="c">{c.contact}{c.phone && <small className="block muted">{c.phone}</small>}</span>, c.site, c.vehicles?.length || 0, money(c.limit), <strong key="o">{money(outstanding(db, c))}</strong>, status(c), <RowActions key="a" page={page} row={c} kind="Customer" table="customers" />] }))} />
     </section>
-  </>;
+  </PageView>;
 }
 
 function CustomerDetail({ page, customer, back }: { page: PageProps; customer: Row; back: () => void }) {

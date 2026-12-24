@@ -6,10 +6,11 @@ import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/li
 import { formatDate, today } from '@/lib/utils';
 import { Badge, FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
+import { Select, type SelectOption } from '@/components/ui/Select';
 import { GainLoss } from './pages/shared';
 
 export type FormDialog = { kind: string; row?: Row; site?: string; expenseShift?: string };
-type Option = string | { id: string; name: string };
+type Option = string | SelectOption;
 type Props = {
   dialog: FormDialog;
   db: Row;
@@ -92,10 +93,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     return (
       <label className="field">
         {label}
-        <select name={key} required value={items.some((item) => item.id === value) ? value : ''} onChange={(e) => change(key, e.target.value)}>
-          <option value="" disabled>Choose</option>
-          {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
+        <Select name={key} required value={items.some((item) => item.id === value) ? String(value) : ''} onChange={(next) => change(key, next)} options={items} />
         {!items.length && <small className="helper">{empty}</small>}
       </label>
     );
@@ -105,7 +103,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], 'This site has no active account. Add one under Accounts first.');
   const customerField = () => select('Customer', 'customer', atSite('customers').map((c) => ({ id: c.id, name: c.name })), row.customer, 'This site has no customers yet.');
   const notes = field('Notes', 'notes', 'text', '', { optional: true });
-  const tankOptions = atSite('tanks').map((t) => ({ id: t.id, name: t.name + ' · ' + (product(t.product).name || 'No fuel') }));
+  const tankOptions = atSite('tanks').map((t) => ({ id: t.id, name: t.name, note: product(t.product).name || 'No fuel' }));
 
   function transactionFields() {
     const type = expenseShift ? 'Expense' : values.type || 'Expense', method = values.method || 'Cash';
@@ -120,12 +118,12 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       const vehicles = db.customers.find((c: Row) => c.id === values.customer)?.vehicles || [];
       return <>{siteField()}{typeField}{customerField()}
         {select('Vehicle', 'vehicle', vehicles.map((v: Row) => ({ id: v.id, name: v.registration })), '', values.customer ? 'This customer has no vehicles yet. Add one on the customer page.' : 'Choose a customer first.')}
-        {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || 'Nozzle') + ' · ' + product(r.product).name + ' · ' + number(liters(r)) + ' L' })), '', 'Record a meter reading in this shift first.')}
+        {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || 'Nozzle'), note: `${product(r.product).name}, ${number(liters(r))} L` })), '', 'Record a meter reading in this shift first.')}
         {field('Litres', 'qty', 'number')}{reference}{notes}</>;
     }
     if (type === 'Fuel Stock Receipt') {
       const deliveries = unbilledDeliveries(db, site), delivery = deliveries.find((r) => r.id === values.delivery);
-      const waiting = deliveries.map((r) => ({ id: r.id, name: `${formatDate(r.date)} · ${r.productName} · ${number(r.qty)} L into ${r.tankName}` }));
+      const waiting = deliveries.map((r) => ({ id: r.id, name: `${r.productName}, ${number(r.qty)} L`, note: `${formatDate(r.date)}, into ${r.tankName}` }));
       return <>{siteField()}{typeField}{select('Delivery', 'delivery', [...waiting, { id: 'new', name: 'Not received yet, add to stock now' }], waiting.length ? '' : 'new')}
         {field('Supplier', 'party')}{!delivery && <>{select('Tank', 'tank', tankOptions)}{field('Litres received', 'qty', 'number')}</>}{field('Purchase price per litre (PKR)', 'rate', 'number')}
         <div className="form-summary">Total: {money(Number(delivery?.qty ?? values.qty ?? 0) * Number(values.rate || 0))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
@@ -220,7 +218,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Sale': {
         const chosen = product(values.product);
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');
-        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: `${p.name} · ${p.pack || 'pack'} · ${siteStock(p, site)} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
+        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: p.name, note: `${p.pack || 'Pack'}, ${siteStock(p, site)} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
           {chosen.id && <div className="form-summary">Total: {money(priceAt(chosen, site) * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }

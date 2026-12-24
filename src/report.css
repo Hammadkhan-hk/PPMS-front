@@ -113,7 +113,7 @@
   margin-bottom: 20px
 }
 
-.report-bar :is(input, select) {
+.report-bar input {
   padding: 0 12px;
   border: 1px solid var(--control-border);
   border-radius: 7px;
@@ -307,11 +307,6 @@
 
   .sheet-totals {
     padding: 16px
-  }
-
-  .report-bar>select {
-    flex: 1 1 140px;
-    min-width: 0
   }
 }
 

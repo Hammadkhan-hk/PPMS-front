@@ -1,5 +1,13 @@
 # PPMS change history
 
+## 2026-12-25 — Dropdowns, tidier pages and cards that come in
+No database change.
+- Every dropdown is now the same PPMS one (`components/ui/Select.tsx`, `src/select.css`): in the top bar, above tables and in all forms. It opens in PPMS colours with a tick on the chosen item, shows a second line where it helps (a tank's fuel, a shift's status), and works by mouse, touch and keyboard, including typing the first letters. A plain browser select stays underneath, so forms and required fields work as before.
+- Opening a page brings its cards in one after another, and cards further down come in when scrolled to (`components/ui/PageContent.tsx`). Small cards lift and draw a line along the top under the pointer. Nothing moves for people who ask their device for less motion, and nothing replays when only the figures change.
+- Tabs inside a page slide to the next view, with the line under them and the card's height following (`components/ui/Tabs.tsx`, `components/ui/Swap.tsx`). Opening a customer or a shift report, other dates on the dashboard, another site and expense details are animated too.
+- Fixed: "Rs" on its own line in the cards; an empty fourth place next to three cards; an oversized search box; tables cut off with no hint that there is more to see; small, uneven action icons; "Closed" shown as a warning; every word of a label in capitals; "SuperAdmin"; user emails squeezed beside names; "Switch to this" on the organization already open; empty-table messages off centre.
+- Phones: organization and site have their own full row, the period buttons and filters line up, and the footer scrolls with the page instead of covering it.
+
 ## 2026-12-25 — Daily report and tank stock
 Needs the same database migration as the entry below (`20261224223001_site_prices.sql`), which now also sends each shift's opening stock to the app.
 - New Daily Report page for every role: one day at one site, or one shift of it, with stock, gain or loss, nozzle readings, sales, expenses, and cash and bank. "Download PDF" makes the same sheet as an A4 file in the browser.

@@ -19,7 +19,7 @@ const withoutShift = ['Dashboard', 'Daily Report', 'Nozzle & Meter Readings', 'T
 
 export const isManager = (account?: Row | null) => account?.role === 'Operation Manager';
 /** The role's name on screen. Records and saves keep the stored name, 'Operation Manager'. */
-export const roleName = (role: string) => role === 'Operation Manager' ? 'Site Manager' : role;
+export const roleName = (role: string) => ({ 'Operation Manager': 'Site Manager', SuperAdmin: 'Super Admin' })[role] ?? role;
 export const isSuperAdmin = (account?: Row | null) => account?.role === 'SuperAdmin';
 
 export function canOpen(account: Row, page: string) {

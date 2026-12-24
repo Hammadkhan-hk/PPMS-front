@@ -4,6 +4,8 @@ import { Row } from '@/lib/api/model';
 import { allocation, shiftOrder } from '@/lib/api/operations';
 import { formatDate } from '@/lib/utils';
 import { FormError, PageHeading } from '@/components/ui/Display';
+import { Select } from '@/components/ui/Select';
+import { Swap } from '@/components/ui/Swap';
 
 export type OpsProps = {db: Row; site: string; sites: string[]; save: (kind: string, entry: Row) => Promise<string>; notify: (text: string) => void};
 const fmt = (n: number) => n.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 7});
@@ -15,9 +17,9 @@ export function ShiftSales(props: OpsProps & {onlyOpenShift?:boolean;onExpense:(
   const [selected,setSelected] = useState('');
   const shift = shifts.find((s: Row) => s.id === selected) || shifts[0];
   return <><PageHeading title="Cash and Credit Sales" note="Split each shift's fuel into cash, credit, card and own use."/>
-    <section className="panel"><div className="filterbar"><div className="filter-right sales-filters">{props.site === 'All Sites' && <label>Site<select value={local} onChange={e=>setLocal(e.target.value)}>{props.sites.map(s=><option key={s}>{s}</option>)}</select></label>}
-    <label>Shift at {site}<select value={shift?.id || ''} onChange={e=>setSelected(e.target.value)}>{shifts.map((s: Row)=><option key={s.id} value={s.id}>{formatDate(s.date)} · {s.status}</option>)}</select></label></div></div>
-    {shift ? <Breakdown key={shift.id} {...props} shift={shift}/> : <div className="empty">No shifts recorded for this site.</div>}</section></>;
+    <section className="panel"><div className="filterbar"><div className="filter-right sales-filters">{props.site === 'All Sites' && <label>Site<Select value={local} onChange={setLocal} options={props.sites}/></label>}
+    <label>Shift at {site}<Select value={shift?.id || ''} onChange={setSelected} placeholder="No shifts yet" options={shifts.map((s: Row)=>({id:s.id,name:formatDate(s.date),note:s.status}))}/></label></div></div>
+    <Swap view={shift?.id||''}>{shift ? <Breakdown key={shift.id} {...props} shift={shift}/> : <div className="empty">No shifts recorded for this site.</div>}</Swap></section></>;
 }
 function Breakdown({db,shift,save,notify,onExpense}: OpsProps & {shift: Row;onExpense:(shift:Row)=>void}) {
   const [draft,setDraft] = useState<Row>({});

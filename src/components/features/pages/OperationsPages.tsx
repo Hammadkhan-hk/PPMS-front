@@ -5,6 +5,9 @@ import { fuelSales, tankLevels } from '@/lib/api/operations';
 import { canUse, isManager } from '@/lib/api/permissions';
 import { formatDate } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading, Stats } from '@/components/ui/Display';
+import { PageView } from '@/components/ui/PageContent';
+import { Swap } from '@/components/ui/Swap';
+import { Tabs } from '@/components/ui/Tabs';
 import { AddButton, ExportButton, FilterBar, GainLoss, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
 
 export function ShiftButton({ page }: { page: PageProps }) {
@@ -15,7 +18,8 @@ export function ShiftButton({ page }: { page: PageProps }) {
 
 export function MeterReadingsPage({ page }: { page: PageProps }) {
   const { db, shift, shiftSite, open, site } = page;
-  const [tab, setTab] = useState('Meter readings');
+  const names = ['Meter readings', 'Nozzles'];
+  const [tab, setTab] = useState(names[0]);
   const nozzles: Row[] = db.nozzles.filter((n: Row) => n.site === shiftSite);
   const active = nozzles.filter((n) => n.status === 'Active').map((n) => {
     const readings: Row[] = db.meters.filter((m: Row) => m.nozzle === n.id && m.shift === shift?.id && m.status !== 'Void');
@@ -35,8 +39,8 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
       <ShiftButton page={page} />
     </div>
     {site === 'All Sites' && page.sites.length > 1 && <p className="helper">Showing {shiftSite}. Pick another site at the top of the page to see its nozzles.</p>}
-    <div className="tabs">{['Meter readings', 'Nozzles'].map((name) => <button key={name} onClick={() => setTab(name)} className={tab === name ? 'active' : ''}>{name}</button>)}</div>
-    <section className="panel">
+    <Tabs names={names} value={tab} onChange={setTab} />
+    <section className="panel"><Swap view={tab} order={names}>
       {tab === 'Nozzles'
         ? <DataTable headers={['Nozzle', 'Fuel', 'Tank', 'Opening meter', 'Status', 'Actions']} empty="No nozzles at this site yet."
           rows={nozzles.map((n) => ({ key: n.id, cells: [n.name, nameOf(db.products, n.product), nameOf(db.tanks, n.tank), number(n.opening), status(n), <RowActions key="a" page={page} row={n} kind="Nozzle" table="nozzles" />] }))} />
@@ -45,13 +49,13 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
             <TwoLines key="n" main={n.name} small={nameOf(db.products, n.product)} />, number(readings[0]?.opening ?? n.opening), number(last?.closing ?? n.opening), number(testing), number(net), money(earned),
             <button key="b" className="button small-button" disabled={!shift} onClick={() => open('Reading', n)}>{last?.final ? <Check size={14} /> : <Pencil size={14} />}{last?.final ? 'Edit reading' : 'Record reading'}</button>,
           ] }))} />}
-    </section>
-    {tab === 'Meter readings' && !!taken.length && <section className="panel section-gap" aria-label="Current sale by product">
+    </Swap></section>
+    <Swap view={tab} order={names}>{tab === 'Meter readings' && !!taken.length && <section className="panel section-gap" aria-label="Current sale by product">
       <div className="panel-head"><h2>Current sale by product</h2></div>
       <DataTable headers={['Product', 'Net litres', 'Current sale']}
         rows={products.map((p) => ({ key: p.id, cells: [<strong key="n">{p.name}</strong>, number(p.litres), money(p.amount)] }))}
         footer={['FM', number(total(products, (p) => p.litres)), money(total(products, (p) => p.amount))]} />
-    </section>}
+    </section>}</Swap>
     <p className="helper">Net litres leave out testing. After a price change, fuel already sold keeps its old price.</p>
   </>;
 }
@@ -111,19 +115,19 @@ export function ShiftHistoryPage({ page, range }: { page: PageProps; range: { fr
   const { db } = page;
   const [openId, setOpenId] = useState('');
   const report = db.shifts.find((s: Row) => s.id === openId);
-  if (report) return <ShiftReport page={page} shift={report} back={() => setOpenId('')} />;
+  if (report) return <PageView view={report.id}><ShiftReport page={page} shift={report} back={() => setOpenId('')} /></PageView>;
 
   const rows = listed(page, db.shifts, range);
   const count = (name: string) => rows.filter((s) => s.status === name).length;
-  return <>
+  return <PageView view="list">
     <PageHeading title="Shift History"><ExportButton onClick={() => page.exportRows('shifts', rows)} /></PageHeading>
     <Stats items={[{ label: 'Shifts', value: rows.length, icon: History }, { label: 'Open', value: count('Open'), icon: Activity }, { label: 'Closed', value: count('Closed'), icon: CheckCheck }]} />
     <section className="panel">
       <FilterBar {...page} statuses={['Open', 'Closed']} dates />
       <DataTable headers={['Date', 'Site', 'Manager', 'Status', 'Actions']} empty="No shifts match these filters."
-        rows={rows.map((s) => ({ key: s.id, cells: [formatDate(s.date), s.site, s.manager, status(s), <button key="b" className="text-button" onClick={() => { setOpenId(s.id); window.scrollTo(0, 0); }}>View report<ArrowRight size={14} /></button>] }))} />
+        rows={rows.map((s) => ({ key: s.id, cells: [formatDate(s.date), s.site, s.manager, status(s), <button key="b" className="text-button" onClick={() => setOpenId(s.id)}>View report<ArrowRight size={14} /></button>] }))} />
     </section>
-  </>;
+  </PageView>;
 }
 
 function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back: () => void }) {
