@@ -10,6 +10,7 @@ import { PageView } from '@/components/ui/PageContent';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { FuelSalesChart, RevenueBreakdown, SalesByProduct } from '../Charts';
 import { DashboardReport } from '../DashboardReportView';
+import { DeleteRequests } from '../ShiftDeletion';
 import { MoneyStrip, StockTable } from '../StockSummary';
 import { ShiftButton } from './OperationsPages';
 import { DateInputs, status, total, TwoLines, type PageProps } from './shared';
@@ -31,6 +32,7 @@ export function DashboardPage({ page, period, setPeriod, range, openSite }: Prop
     <PageHeading title="Dashboard" note={site === 'All Sites' ? undefined : site}>
       {manager ? <ShiftButton page={page} /> : <button className="button primary" disabled={!page.sites.length} onClick={() => page.open('Transaction')}><Plus size={17} />Add transaction</button>}
     </PageHeading>
+    <DeleteRequests page={page} dashboard />
     <div className="dashboard-filters">
       <div className="period-tabs">{periods.map((name) => <button key={name} aria-pressed={period === name} className={period === name ? 'selected' : ''} onClick={() => setPeriod(name)}>{name}</button>)}</div>
       <div className="date-display">{period === 'Custom range' ? <DateInputs filters={page.filters} setFilters={page.setFilters} /> : <><CalendarDays size={15} />{label}</>}</div>

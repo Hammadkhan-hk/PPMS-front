@@ -1,7 +1,7 @@
 import { Search, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 const greenStatuses = new Set(['Open', 'Active', 'Paid', 'Posted', 'Occupied', 'Done']);
-const redStatuses = new Set(['Void', 'Overdue', 'Inactive']);
+const redStatuses = new Set(['Void', 'Overdue', 'Inactive', 'Deleted']);
 /** Finished and in order, so nothing to look into. */
 const quietStatuses = new Set(['Closed']);
 

@@ -31,8 +31,8 @@ export function ProductsPage({ page }: { page: PageProps }) {
     <Tabs names={names} value={tab} onChange={setTab} />
     <section className="panel"><Swap view={tab} order={names}>
       {tab === 'Price history'
-        ? <DataTable headers={['Product', 'Site', 'Old price', 'New price', 'Changed on', 'Reason']} empty="No price changes yet."
-          rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), r.site, money(r.old), money(r.price), r.at, r.reason] }))} />
+        ? <DataTable headers={['Product', 'Site', 'Old price', 'New price', 'Shift', 'Changed on', 'Changed by', 'Reason']} empty="No price changes yet."
+          rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), r.site, money(r.old), money(r.price), r.day ? formatDate(r.day) : '—', r.at, r.by || '—', r.reason] }))} />
         : <>
           <FilterBar {...page} statuses={enabled} />
           <DataTable headers={['Product', 'Code', tab === 'Fuel' ? 'Sold by' : 'Pack and stock', 'Price', 'Status', 'Actions']} empty="No products here yet."

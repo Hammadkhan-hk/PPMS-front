@@ -11,11 +11,11 @@ const superAdminOnly = {
 };
 const manager = {
   pages: ['Dashboard', 'Daily Report', 'Tanks', 'Nozzle & Meter Readings', 'Cash and Credit Sales', 'Stock Reconciliation', 'Transactions', 'Shift History', ...receiptPages, 'Products & Pricing', 'Lubricant Sales', 'NFR Entry', 'Accounts', 'Customers', 'My Profile'],
-  forms: ['Open shift', 'Close shift', 'Reading', 'DIP', 'Tank', 'Nozzle', 'Transaction', 'Sale', 'NFR', 'Rent payment', 'Price', 'Profile', 'Password'],
+  forms: ['Open shift', 'Close shift', 'Ask to delete shift', 'Reading', 'DIP', 'Tank', 'Nozzle', 'Transaction', 'Sale', 'NFR', 'Rent payment', 'Price', 'Profile', 'Password'],
   transactionTypes: ['Expense', 'Customer Payment', 'Customer Credit Fuel Sale'],
 };
 /** Screens a manager can open while their site has no open shift. */
-const withoutShift = ['Dashboard', 'Daily Report', 'Nozzle & Meter Readings', 'Tanks', 'Products & Pricing', 'My Profile'];
+const withoutShift = ['Dashboard', 'Daily Report', 'Nozzle & Meter Readings', 'Tanks', 'Shift History', 'Products & Pricing', 'My Profile'];
 
 export const isManager = (account?: Row | null) => account?.role === 'Operation Manager';
 /** The role's name on screen. Records and saves keep the stored name, 'Operation Manager'. */

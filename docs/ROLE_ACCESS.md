@@ -1,6 +1,6 @@
 # PPMS role access
 
-This file is the source of truth for what each role can see and do. If the app and this file disagree, the app is wrong. Agreed by the product owner on 22 December 2026, with Admin control of managers' passwords and status added the same day, and price changes by Site Managers on 24 December 2026.
+This file is the source of truth for what each role can see and do. If the app and this file disagree, the app is wrong. Agreed by the product owner on 22 December 2026, with Admin control of managers' passwords and status added the same day, price changes by Site Managers on 24 December 2026, and deleting shifts on 26 December 2026.
 
 To change a role, edit the table here first, then `src/lib/api/permissions.ts`, then record it in `docs/CHANGELOG.md`.
 
@@ -13,8 +13,10 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 | Products | Full | Full | View |
 | Prices | Full, one site or all | Full, one site or all | Change, own site |
 | Tanks and nozzles setup | Full | Full | Full, own site |
-| Meter readings and tank dips | Full | Full | Add and edit while the shift is open |
-| Open and close shift | Full | Full | Yes |
+| Meter readings (one by one or all at once) and tank dips | Full | Full | Add and edit while the shift is open |
+| Open and close shift, with a new price if it changed | Any day from the last shift to today | Any day from the last shift to today | Own site, days in order |
+| Delete the last shift a site opened | Yes | Yes | Ask an admin |
+| See deleted shifts | Yes | Only the line in Change History | No |
 | Reopen a shift, void entries | Full | Yes, with a reason | No |
 | Cash, credit and lubricant sales | Full | Full | Add |
 | Fuel and lubricant receiving | Full | Full | Full, own site |
@@ -29,7 +31,7 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 
 ## Rules that apply to every role
 
-- "Full" means add, edit and turn off. Posted entries are voided and stay on record.
+- "Full" means add, edit and turn off. Posted entries are voided and stay on record. A deleted shift stays on record too, with everything in it, but counts nowhere.
 - Only a tank with no nozzle and no past records can be deleted. Every other tank, and every nozzle, can be turned off, so old reports stay correct.
 - A new user chooses their own password from a welcome email. Only the Super Admin can send it, and only until the person has signed in.
 - Everyone changes their own password from My profile. The Super Admin can set a password for anyone else. An Admin can do it only for Site Managers in their own organization, and cannot add users or change their name, email, role or site.

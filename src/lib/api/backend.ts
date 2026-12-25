@@ -1,5 +1,6 @@
 import { createClient } from '../../../utils/supabase/client';
 import type { Row } from './model';
+import { splitDeleted } from './operations';
 
 /** A problem the person can fix. Its message is shown as it is. */
 export class FormError extends Error {}
@@ -19,7 +20,7 @@ function explain(error: { code?: string; message: string }) {
 export async function loadWorkspace(organizationId?: string): Promise<Row | null> {
   const { data, error } = await supabase().rpc('workspace', organizationId ? { organization: organizationId } : {});
   if (error) throw error;
-  return data;
+  return data && splitDeleted(data);
 }
 
 /** Forms that also change someone's sign-in. They go through supabase/functions/manage-user. */
@@ -65,9 +66,9 @@ const recordNames: Record<string, string> = {
   organizations: 'organization', sites: 'site', profiles: 'user', products: 'product', product_prices: 'price', tanks: 'tank', nozzles: 'nozzle', shifts: 'shift',
   shift_tank_dips: 'tank dip', meter_readings: 'meter reading', shift_sales_splits: 'sales breakdown', customers: 'customer', customer_vehicles: 'vehicle',
   fuel_credit_sales: 'credit fuel sale', suppliers: 'supplier', fuel_deliveries: 'fuel delivery', accounts: 'account', transactions: 'transaction', supplier_bills: 'fuel purchase',
-  lubricant_deliveries: 'lubricant delivery', lubricant_sales: 'lubricant sale', lubricant_adjustments: 'lubricant stock', facilities: 'facility', rent_bills: 'rent bill', rent_payments: 'rent payment',
+  lubricant_deliveries: 'lubricant delivery', lubricant_sales: 'lubricant sale', lubricant_adjustments: 'lubricant stock', facilities: 'facility', rent_bills: 'rent bill', rent_payments: 'rent payment', shift_delete_requests: 'request to delete a shift',
 };
-const statusWords: Record<string, string> = { void: 'Voided', inactive: 'Turned off', active: 'Turned on', closed: 'Closed', open: 'Reopened' };
+const statusWords: Record<string, string> = { void: 'Voided', inactive: 'Turned off', active: 'Turned on', closed: 'Closed', open: 'Reopened', deleted: 'Deleted', approved: 'Approved', declined: 'Declined' };
 
 function describe(entry: Row) {
   if (entry.reason === 'Password changed') return 'Changed the password of ' + entry.full_name;

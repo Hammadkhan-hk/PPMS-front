@@ -1,9 +1,48 @@
+import { addDays, today } from '../utils';
 import { liters, money, revenue, type Row } from './model';
 
 export const fuelKind = (product: Row) => 'Receive ' + (product.category === 'Lubricant' ? 'Lubricants' : product.fuelType);
 
 export function shiftOrder(a: Row, b: Row) {
   return b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || ''));
+}
+
+/** A shift lasts 24 hours from the site's opening time on its day. */
+export const shiftDue = (db: Row, shift: Row) => new Date(`${addDays(shift.date, 1)}T${db.settings.find((s: Row) => s.site === shift.site)?.start || '07:00'}:00+05:00`);
+/** Two hours are allowed for the last readings. */
+export const closedLate = (db: Row, shift: Row) => (shift.end ? new Date(shift.end).getTime() : Date.now()) > shiftDue(db, shift).getTime() + 2 * 36e5;
+
+/** The day the next shift is for: the one after the last shift, so no day is missed, but never after today. Undefined for a site's first shift. */
+export function nextShiftDate(db: Row, site: string): string | undefined {
+  const last = db.shifts.filter((s: Row) => s.site === site).reduce((latest: string, s: Row) => (s.date > latest ? s.date : latest), '');
+  if (!last) return undefined;
+  const next = addDays(last, 1);
+  return next > today() ? today() : next;
+}
+
+const shiftTables = ['meters', 'transactions', 'receipts', 'sales', 'nfr', 'rentPayments'];
+/** Moves deleted shifts and their entries to `deleted`, so no screen can count them. Only the Super Admin is sent any. */
+export function splitDeleted(db: Row): Row {
+  const gone = new Set(db.shifts.filter((s: Row) => s.status === 'Deleted').map((s: Row) => s.id));
+  const next: Row = { ...db, shifts: db.shifts.filter((s: Row) => !gone.has(s.id)), deleted: { shifts: db.shifts.filter((s: Row) => gone.has(s.id)) } };
+  for (const table of shiftTables) {
+    next[table] = db[table].filter((r: Row) => !gone.has(r.shift));
+    next.deleted[table] = db[table].filter((r: Row) => gone.has(r.shift));
+  }
+  return next;
+}
+
+/** What a shift holds, for the question before it is deleted. Kinds with nothing in them are left out. */
+export function shiftContents(db: Row, shift: Row): [string, string][] {
+  const own = (table: string): Row[] => db[table].filter((r: Row) => r.shift === shift.id && r.status !== 'Void');
+  const add = (rows: Row[], value: (r: Row) => number) => rows.reduce((n, r) => n + value(r), 0);
+  const meters = own('meters'), sales = own('sales'), transactions = own('transactions'), deliveries = own('receipts'), rent = own('nfr'), payments = own('rentPayments'), dips = Object.keys(shift.dips || {}).length;
+  const groups: [string, number, string][] = [
+    ['Fuel sales', meters.length, money(add(meters, revenue))], ['Tank dips', dips, String(dips)], ['Lubricant sales', sales.length, money(add(sales, (r) => r.qty * r.rate))],
+    ['Transactions', transactions.length, String(transactions.length)], ['Deliveries', deliveries.length, String(deliveries.length)],
+    ['Rent billed', rent.length, money(add(rent, (r) => r.amount))], ['Rent received', payments.length, money(add(payments, (r) => r.amount))],
+  ];
+  return groups.filter(([, count]) => count > 0).map(([label, , text]) => [label, text]);
 }
 
 export function lastOperatingDay(shifts: Row[], site: string) {

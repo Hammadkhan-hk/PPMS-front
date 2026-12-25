@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Check, Clock } from 'lucide-react';
 import { liters, money, number, type Row } from '@/lib/api/model';
-import { closingChecklist, hasHistory, priceAt, priceText, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
+import { closingChecklist, fuelSales, hasHistory, nextShiftDate, priceAt, priceText, shiftContents, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
 import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
-import { formatDate, today } from '@/lib/utils';
-import { Badge, FormError } from '@/components/ui/Display';
+import { addDays, formatDate, today } from '@/lib/utils';
+import { Badge, Details, FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 import { Select, type SelectOption } from '@/components/ui/Select';
+import { PastDayNote } from './PastDayNote';
 import { GainLoss } from './pages/shared';
 
 export type FormDialog = { kind: string; row?: Row; site?: string; expenseShift?: string };
@@ -21,7 +22,8 @@ type Props = {
   /** Saves the form and returns the record's id. Throws when it cannot be saved. */
   onSave: (kind: string, entry: Row) => Promise<string>;
   onPassword: (current: string, password: string) => Promise<void>;
-  onSaved: (kind: string, id: string, isNew: boolean) => void;
+  /** `day` is the shift's day when that is not today. */
+  onSaved: (kind: string, id: string, isNew: boolean, day?: string) => void;
   /** Sends the welcome email again. */
   onWelcome: (id: string) => void;
   onClose: () => void;
@@ -31,22 +33,21 @@ const titles: Record<string, string> = {
   Price: 'Change price', Reading: 'Record meter reading', DIP: 'Record tank dip', NFR: 'Bill rent', 'Rent payment': 'Collect rent',
   Sale: 'Record lubricant sale', Transaction: 'Add transaction', Profile: 'Edit profile', Password: 'Change password', 'Reset password': 'Set new password',
   Vehicle: 'Add vehicle', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction',
+  'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request',
 };
 const submitLabels: Record<string, string> = {
   Price: 'Change price', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction', Password: 'Change password', 'Reset password': 'Set password',
+  'Delete shift': 'Delete shift', 'Ask to delete shift': 'Send request', 'Decline deletion': 'Decline',
 };
 /** Choices that belong to a site, so they are cleared when the site changes. */
 const siteChoices = ['account', 'destination', 'customer', 'vehicle', 'meter', 'tank', 'facility', 'delivery', 'stock'];
 /** Forms that act on a record but start empty, instead of showing what the record holds. */
-const startEmpty = ['Price', 'Void', 'Reopen', 'Rent payment', 'Reset password', 'Reading', 'DIP'];
+const startEmpty = ['Price', 'Void', 'Reopen', 'Rent payment', 'Reset password', 'Reading', 'DIP', 'Delete shift', 'Ask to delete shift', 'Decline deletion'];
 /** Forms about the signed-in person or a new shift, which have no record to point at. */
 const withoutRow = ['Profile', 'Password', 'Open shift'];
 
-function addDays(date: string, days: number) {
-  const day = new Date(date + 'T12:00:00Z');
-  day.setUTCDate(day.getUTCDate() + days);
-  return day.toISOString().slice(0, 10);
-}
+/** Forms whose entry goes into the open shift, so it counts for that shift's day. */
+const intoShift = ['Reading', 'DIP', 'Sale', 'Transaction', 'NFR', 'Rent payment', 'Close shift'];
 
 export function RecordDialog({ dialog, db, full, account, organizationId, sites, onSave, onPassword, onSaved, onWelcome, onClose }: Props) {
   const { kind, expenseShift } = dialog;
@@ -62,6 +63,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   const product = (id: string): Row => db.products.find((p: Row) => p.id === id) || {};
   const atSite = (table: string): Row[] => db[table].filter((r: Row) => r.site === site && r.status !== 'Inactive');
   const shift = db.shifts.find((s: Row) => s.site === site && s.status === 'Open');
+  // An admin's new price can be for several sites, each with its own shift.
+  const forShift = intoShift.includes(kind) || (manager && kind === 'Price');
   const used = hasHistory(db, row.id);
   const fixedSite = !!row.id && ['Customer', 'Account', 'Facility', 'Nozzle'].includes(kind);
 
@@ -70,17 +73,19 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       const next = { ...current, [key]: value };
       const cleared = key === 'site' ? siteChoices : key === 'type' && kind === 'Transaction' ? [...siteChoices, 'method', 'qty', 'rate', 'amount'] : key === 'customer' ? ['vehicle'] : key === 'organizationId' ? ['site'] : [];
       for (const name of cleared) delete next[name];
+      // Each site has its own prices and its own next day.
+      if (key === 'site' && kind === 'Open shift') for (const name of Object.keys(next)) if (name.startsWith('price') || name === 'businessDate') delete next[name];
       return next;
     });
   }
 
-  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string; max?: string } = {}) {
+  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string; min?: string; max?: string } = {}) {
     const numeric = type === 'number';
     return (
       <label className="field">
         {label}{options.optional && ' (optional)'}
         <input name={key} type={type} required={!options.optional} value={values[key] ?? initial} onChange={(e) => change(key, e.target.value)}
-          min={numeric ? 0 : undefined} max={options.max} step={numeric ? (options.whole ? 1 : 'any') : undefined}
+          min={numeric ? 0 : options.min} max={options.max} step={numeric ? (options.whole ? 1 : 'any') : undefined}
           minLength={type === 'password' && key !== 'current' ? 8 : undefined}
           autoComplete={type === 'password' ? (key === 'current' ? 'current-password' : 'new-password') : undefined} />
         {options.hint && <small className="helper">{options.hint}</small>}
@@ -164,6 +169,30 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         })}</>}</>;
   }
 
+  function openShiftFields() {
+    const fuels = fuelSales(db, site, []).map((f) => product(f.id));
+    // A manager can only pick the day that is due. An admin may skip days, for example after a closure.
+    const next = nextShiftDate(db, site), last = db.shifts.find((s: Row) => s.site === site)?.date, day = values.businessDate ?? next ?? today();
+    return <>{siteField()}{field('Shift date', 'businessDate', 'date', next ?? today(), { min: manager ? next : last, max: manager ? next ?? today() : today(),
+      hint: next && `The last shift was for ${formatDate(last)}, so the next one is for ${formatDate(next)}.` })}
+      {day < today() && <p className="info-box">You are opening a past day. Everything you enter is saved to {formatDate(day)}, not to today. Enter that day's price and readings.</p>}
+      {!!fuels.length && <>
+        <div className="form-summary"><strong>Prices now</strong>{fuels.map((p) => <p key={p.id}>{p.name}: {money(priceAt(p, site))}</p>)}</div>
+        {select('Has the price changed?', 'priceChanged', [{ id: 'no', name: 'No, keep the old price' }, { id: 'yes', name: 'Yes, enter the new price' }])}
+        {values.priceChanged === 'yes' && <>{fuels.map((p) => <div key={p.id}>{field(`New price of ${p.name} (PKR)`, 'price_' + p.id, 'number', priceAt(p, site))}</div>)}
+          <p className="helper">The whole shift sells at the new price, at {site} only. Leave a fuel as it is if its price is the same.</p></>}
+      </>}
+      <p className="helper">Opening meters and tank stock are carried over from the last closed shift.</p></>;
+  }
+
+  function deleteShiftFields() {
+    const contents = shiftContents(db, row), asking = kind === 'Ask to delete shift';
+    return <><div className="form-summary"><strong>{row.site}</strong><p>Shift for {formatDate(row.date)}, {String(row.status).toLowerCase()}</p></div>
+      {contents.length ? <><h3>In this shift</h3><Details items={contents} /></> : <p>Nothing has been entered in this shift.</p>}
+      {field('Reason', 'notes', 'text', '', { optional: true })}
+      <p className="helper">{asking ? 'Nothing changes until your admin deletes the shift.' : 'All of this stops counting, and balances, meters and tank stock go back to what they were before the shift. A price changed when it opened stays. The Super Admin can still see the shift in Shift History.'}</p></>;
+  }
+
   function closeShiftFields() {
     const { nozzles, tanks } = closingChecklist(db, row);
     const items = [...nozzles.map((n) => ({ ...n, name: n.name + ' final reading' })), ...tanks.map((t) => ({ ...t, name: t.name + ' dip' }))];
@@ -222,10 +251,12 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
           {chosen.id && <div className="form-summary">Total: {money(priceAt(chosen, site) * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }
-      case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', today().slice(0, 7))}
-        {field('Due date', 'due', 'date', today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
+      case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', (shift?.date ?? today()).slice(0, 7))}
+        {field('Due date', 'due', 'date', shift?.date ?? today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
       case 'Rent payment': return <><div className="form-summary">Still owed: {money(row.amount - row.received)}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
-      case 'Open shift': return <>{siteField()}{field('Shift date', 'businessDate', 'date', today(), { max: today() })}<p className="helper">Opening meters and tank stock are carried over from the last closed shift.</p></>;
+      case 'Open shift': return openShiftFields();
+      case 'Delete shift': case 'Ask to delete shift': return deleteShiftFields();
+      case 'Decline deletion': return <><p>{row.by} asked to delete the shift for {formatDate(row.date)} at {row.site}. The shift stays as it is.</p>{field('Reason', 'notes', 'text', '', { optional: true, hint: 'Your manager sees this.' })}</>;
       case 'Reopen': return <>{field('Reason for reopening', 'notes')}<p className="helper">Only the latest shift at a site can be reopened.</p></>;
       case 'Void': return <><p>{row.type} of {money(row.amount)}, reference {row.reference}. Voiding takes it out of every balance and report.</p>{field('Reason for voiding', 'notes')}</>;
       default: return null;
@@ -240,6 +271,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     try {
       const entered = Object.fromEntries(new FormData(event.currentTarget)) as Row;
       if ('confirm' in entered && entered.password !== entered.confirm) throw Error('The two new passwords do not match.');
+      if (entered.priceChanged === 'yes' && Object.keys(entered).every((key) => !key.startsWith('price_') || Number(entered[key]) === priceAt(product(key.slice(6)), site)))
+        throw Error('These are all the old prices. Enter the new price, or choose "No, keep the old price".');
       if (kind === 'Password') {
         await onPassword(entered.current, entered.password);
         return onSaved(kind, account.id, false);
@@ -247,7 +280,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       // A vehicle is added to its customer.
       const target = withoutRow.includes(kind) ? undefined : kind === 'Vehicle' ? row.customer : row.id;
       const id = await onSave(kind, { site, ...entered, confirm: undefined, row: target, newId, expenseShift, ...(kind === 'Product' && { stockWas: siteStock(row, site) }) });
-      onSaved(kind, id, !target);
+      onSaved(kind, id, !target, forShift && shift && shift.date !== today() ? shift.date : undefined);
     } catch (problem) {
       setError((problem as Error).message || 'This could not be saved. Try again.');
       setSaving(false);
@@ -258,7 +291,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   return (
     <Drawer title={title} onClose={onClose}>
       <form onSubmit={submit}>
-        <div className="drawer-body">{fields()}<FormError>{error}</FormError></div>
+        <div className="drawer-body">{forShift && <PastDayNote db={db} shift={shift} />}{fields()}<FormError>{error}</FormError></div>
         <div className="drawer-footer">
           <button type="button" className="button" onClick={onClose}>Cancel</button>
           <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : submitLabels[kind] || 'Save'}</button>

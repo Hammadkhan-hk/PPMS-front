@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCheck, Droplets, Eye, Fuel, History, Package, Pencil, Plus, Receipt, Trash2, Users, Wallet } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCheck, Droplets, Eye, Fuel, History, ListChecks, Package, Pencil, Plus, Receipt, Trash2, Users, Wallet } from 'lucide-react';
 import { liters, money, number, outstanding, revenue, type Row } from '@/lib/api/model';
-import { fuelSales, tankLevels } from '@/lib/api/operations';
-import { canUse, isManager } from '@/lib/api/permissions';
-import { formatDate } from '@/lib/utils';
+import { closedLate, fuelSales, shiftOrder, tankLevels } from '@/lib/api/operations';
+import { canUse, isManager, isSuperAdmin } from '@/lib/api/permissions';
+import { formatDate, formatMoment } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading, Stats } from '@/components/ui/Display';
 import { PageView } from '@/components/ui/PageContent';
 import { Swap } from '@/components/ui/Swap';
 import { Tabs } from '@/components/ui/Tabs';
+import { ReadingsSheet } from '../ReadingsSheet';
+import { DeleteRequests, DeleteShiftButton } from '../ShiftDeletion';
 import { AddButton, ExportButton, FilterBar, GainLoss, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
 
 export function ShiftButton({ page }: { page: PageProps }) {
@@ -20,6 +22,7 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
   const { db, shift, shiftSite, open, site } = page;
   const names = ['Meter readings', 'Nozzles'];
   const [tab, setTab] = useState(names[0]);
+  const [sheet, setSheet] = useState<Row | null>(null);
   const nozzles: Row[] = db.nozzles.filter((n: Row) => n.site === shiftSite);
   const active = nozzles.filter((n) => n.status === 'Active').map((n) => {
     const readings: Row[] = db.meters.filter((m: Row) => m.nozzle === n.id && m.shift === shift?.id && m.status !== 'Void');
@@ -36,8 +39,12 @@ export function MeterReadingsPage({ page }: { page: PageProps }) {
     </PageHeading>
     <div className="shift-banner">
       <div><strong>{shiftSite || 'No site yet'}</strong><span className="muted">{shift ? 'Shift for ' + formatDate(shift.date) : 'No open shift'}</span></div>
-      <ShiftButton page={page} />
+      <div className="heading-actions">
+        {shift && active.length > 1 && canUse(page.account, 'Reading') && <button className="button" onClick={() => setSheet(shift)}><ListChecks size={16} />Enter all readings</button>}
+        <ShiftButton page={page} />
+      </div>
     </div>
+    {sheet && <ReadingsSheet db={db} shift={sheet} save={page.save} onSaved={(text) => { setSheet(null); page.notify(text, 7000); }} onClose={() => setSheet(null)} />}
     {site === 'All Sites' && page.sites.length > 1 && <p className="helper">Showing {shiftSite}. Pick another site at the top of the page to see its nozzles.</p>}
     <Tabs names={names} value={tab} onChange={setTab} />
     <section className="panel"><Swap view={tab} order={names}>
@@ -114,24 +121,31 @@ export function TransactionsPage({ page, range }: { page: PageProps; range: { fr
 export function ShiftHistoryPage({ page, range }: { page: PageProps; range: { from: string; to: string } }) {
   const { db } = page;
   const [openId, setOpenId] = useState('');
-  const report = db.shifts.find((s: Row) => s.id === openId);
+  // Only the Super Admin is sent deleted shifts.
+  const seesDeleted = isSuperAdmin(page.account), all: Row[] = [...db.shifts, ...db.deleted.shifts].sort(shiftOrder);
+  const report = all.find((s) => s.id === openId);
   if (report) return <PageView view={report.id}><ShiftReport page={page} shift={report} back={() => setOpenId('')} /></PageView>;
 
-  const rows = listed(page, db.shifts, range);
+  const rows = listed(page, all, range);
   const count = (name: string) => rows.filter((s) => s.status === name).length;
   return <PageView view="list">
     <PageHeading title="Shift History"><ExportButton onClick={() => page.exportRows('shifts', rows)} /></PageHeading>
-    <Stats items={[{ label: 'Shifts', value: rows.length, icon: History }, { label: 'Open', value: count('Open'), icon: Activity }, { label: 'Closed', value: count('Closed'), icon: CheckCheck }]} />
+    <Stats items={[{ label: 'Shifts', value: rows.length - count('Deleted'), icon: History }, { label: 'Open', value: count('Open'), icon: Activity }, { label: 'Closed', value: count('Closed'), icon: CheckCheck }, ...(seesDeleted ? [{ label: 'Deleted', value: count('Deleted'), icon: Trash2, note: 'Not in any total' }] : [])]} />
+    <DeleteRequests page={page} />
     <section className="panel">
-      <FilterBar {...page} statuses={['Open', 'Closed']} dates />
-      <DataTable headers={['Date', 'Site', 'Manager', 'Status', 'Actions']} empty="No shifts match these filters."
-        rows={rows.map((s) => ({ key: s.id, cells: [formatDate(s.date), s.site, s.manager, status(s), <button key="b" className="text-button" onClick={() => setOpenId(s.id)}>View report<ArrowRight size={14} /></button>] }))} />
+      <FilterBar {...page} statuses={['Open', 'Closed', ...(seesDeleted ? ['Deleted'] : [])]} dates />
+      <DataTable headers={['Date', 'Site', 'Manager', 'Closed on', 'Status', 'Actions']} empty="No shifts match these filters."
+        rows={rows.map((s) => ({ key: s.id, cells: [formatDate(s.date), s.site, s.manager, s.end ? <TwoLines key="e" main={formatMoment(s.end)} small={closedLate(db, s) && 'Closed late'} /> : s.status === 'Open' && closedLate(db, s) ? 'Late, still open' : '—', status(s), <div key="b" className="row-actions"><button className="text-button" onClick={() => setOpenId(s.id)}>View report<ArrowRight size={14} /></button><DeleteShiftButton page={page} shift={s} small /></div>] }))} />
     </section>
   </PageView>;
 }
 
+/** When an entry was really typed in, whatever day its shift is for, and when it was last changed. */
+const entered = (r: Row) => <TwoLines key="at" main={formatMoment(r.createdAt)} small={r.updatedAt && Date.parse(r.updatedAt) - Date.parse(r.createdAt) > 6e4 && 'Changed ' + formatMoment(r.updatedAt)} />;
+
 function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back: () => void }) {
-  const { db } = page;
+  const deleted = shift.status === 'Deleted';
+  const db: Row = deleted ? { ...page.db, ...page.db.deleted } : page.db;
   const inShift = (table: string): Row[] => db[table].filter((r: Row) => r.shift === shift.id && r.status !== 'Void');
   const meters = inShift('meters');
   return <>
@@ -139,8 +153,10 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
     <PageHeading title={'Shift report, ' + formatDate(shift.date)} note={shift.site}>
       <button className="button" onClick={() => window.print()}>Print or save as PDF</button>
       {shift.status === 'Closed' && canUse(page.account, 'Reopen') && <button className="button" onClick={() => page.open('Reopen', shift)}>Reopen shift</button>}
+      {!deleted && <DeleteShiftButton page={page} shift={shift} />}
     </PageHeading>
-    <div className="shift-banner"><div><Badge>{shift.status}</Badge><strong>Managed by {shift.manager}</strong></div></div>
+    <div className="shift-banner"><div><Badge>{shift.status}</Badge><strong>Managed by {shift.manager}</strong></div><span className="muted">Opened {formatMoment(shift.start)}{shift.end && ` · Closed ${formatMoment(shift.end)}`}{shift.status !== 'Deleted' && closedLate(db, shift) && ' · Late'}</span></div>
+    {deleted && <div className="info-box"><Trash2 size={20} /><p>Deleted by {shift.deletedBy || 'an admin'} on {formatMoment(shift.deletedAt)}. {shift.deleteReason ? 'Reason: ' + shift.deleteReason : 'No reason given.'} These figures are not in any balance, stock or report.</p></div>}
     <Stats items={[
       { label: 'Fuel sales', value: money(total(meters, revenue)), icon: Fuel },
       { label: 'Net litres', value: number(total(meters, liters)), icon: Droplets },
@@ -148,13 +164,13 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
       { label: 'Rent billed', value: money(total(inShift('nfr'), (r) => r.amount)), icon: Building2 },
     ]} />
     <section className="panel"><div className="panel-head"><h2>Fuel sales by rate</h2></div>
-      <DataTable headers={['Nozzle', 'Fuel', 'Opening', 'Closing', 'Testing', 'Net litres', 'Rate', 'Revenue']} empty="No readings in this shift."
-        rows={meters.map((m) => ({ key: m.id, cells: [nameOf(db.nozzles, m.nozzle), nameOf(db.products, m.product), number(m.opening), number(m.closing), number(m.testing), number(liters(m)), money(m.rate), money(revenue(m))] }))} />
+      <DataTable headers={['Nozzle', 'Fuel', 'Opening', 'Closing', 'Testing', 'Net litres', 'Rate', 'Revenue', 'Entered on']} empty="No readings in this shift."
+        rows={meters.map((m) => ({ key: m.id, cells: [nameOf(db.nozzles, m.nozzle), nameOf(db.products, m.product), number(m.opening), number(m.closing), number(m.testing), number(liters(m)), money(m.rate), money(revenue(m)), entered(m)] }))} />
     </section>
     <section className="panel section-gap"><div className="panel-head"><h2>Transactions</h2></div>
-      <DataTable headers={['Type', 'Party', 'Reference', 'Amount']} empty="No transactions in this shift." rows={inShift('transactions').map((t) => ({ key: t.id, cells: [t.type, t.party || '—', t.reference, money(t.amount)] }))} />
+      <DataTable headers={['Type', 'Party', 'Reference', 'Amount', 'Entered on']} empty="No transactions in this shift." rows={inShift('transactions').map((t) => ({ key: t.id, cells: [t.type, t.party || '—', t.reference, money(t.amount), entered(t)] }))} />
     </section>
     {shift.notes && <div className="info-box"><p>Closing notes: {shift.notes}</p></div>}
-    {isManager(page.account) && shift.status === 'Closed' && <p className="helper">Something wrong in this shift? Ask your admin to reopen it.</p>}
+    {isManager(page.account) && shift.status === 'Closed' && <p className="helper">Something wrong in this shift? Ask your admin to reopen it, or ask to delete it if it is the latest shift.</p>}
   </>;
 }

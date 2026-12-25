@@ -3735,3 +3735,286 @@ button.brand {
     grid-template-columns: minmax(0, 1fr)
   }
 }
+
+.button.danger-text,
+.text-button.danger-text,
+.row-actions>.text-button.danger-text {
+  color: var(--red)
+}
+
+.delete-requests {
+  margin-bottom: 24px
+}
+
+.delete-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border)
+}
+
+.delete-request p {
+  margin: 4px 0 0
+}
+
+.past-day {
+  margin-bottom: 20px
+}
+
+/* Every meter reading on one full screen */
+.readings-sheet {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--page);
+  color: var(--text)
+}
+
+.readings-sheet>form {
+  height: 100%;
+  display: flex;
+  flex-direction: column
+}
+
+.readings-sheet header,
+.readings-sheet form>footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px 28px;
+  margin: 0;
+  padding: 16px max(24px, calc((100vw - 1120px) / 2));
+  background: var(--surface);
+  border: 0 solid var(--border)
+}
+
+.readings-sheet header {
+  justify-content: space-between;
+  border-bottom-width: 1px
+}
+
+.readings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px max(24px, calc((100vw - 1120px) / 2))
+}
+
+.readings-body section {
+  margin-bottom: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--fuel);
+  border-radius: 8px
+}
+
+.readings-fuel,
+.readings-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12px 28px;
+  padding: 14px 22px
+}
+
+.readings-fuel {
+  justify-content: space-between
+}
+
+.readings-fuel span,
+.readings-sheet dt,
+.readings-sheet label span,
+.reading-nozzle small {
+  color: var(--muted)
+}
+
+.reading-line {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(200px, 270px) 110px minmax(280px, 1.3fr);
+  align-items: end;
+  gap: 8px 28px;
+  padding: 16px 22px;
+  border-top: 1px solid var(--border)
+}
+
+.reading-line:focus-within {
+  background: var(--raised)
+}
+
+.reading-nozzle {
+  align-self: center;
+  overflow-wrap: anywhere
+}
+
+.reading-nozzle small {
+  display: block
+}
+
+.reading-line label {
+  display: block;
+  min-width: 0
+}
+
+.reading-line label span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px
+}
+
+/* The opening meter sits right above the closing one with the same digits, so the two compare at a glance. */
+.reading-meter b {
+  color: var(--text);
+  font-weight: 600;
+  margin-right: 13px
+}
+
+.reading-line input {
+  width: 100%;
+  padding: 6px 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: 6px
+}
+
+.reading-line input:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px
+}
+
+.reading-line input[aria-invalid=true] {
+  border-color: var(--red)
+}
+
+.readings-sheet dl {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  font-variant-numeric: tabular-nums
+}
+
+.readings-sheet dl>div {
+  display: block;
+  padding: 0;
+  border: 0
+}
+
+.readings-sheet dd {
+  margin: 0;
+  text-align: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere
+}
+
+.reading-line dl>div {
+  flex: 1;
+  text-align: right
+}
+
+.reading-problem,
+.reading-earlier {
+  grid-column: 2 / -1
+}
+
+.reading-problem {
+  color: var(--red)
+}
+
+.readings-total {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums
+}
+
+.readings-total span {
+  margin-right: auto
+}
+
+.readings-sheet form>footer {
+  flex-wrap: wrap;
+  border-top-width: 1px
+}
+
+.readings-sheet form>footer>p {
+  margin-left: auto
+}
+
+.readings-messages {
+  flex-basis: 100%
+}
+
+.readings-messages:empty {
+  display: none
+}
+
+@media (max-width: 900px) {
+  .reading-line {
+    grid-template-columns: minmax(0, 1fr) 96px;
+    gap: 12px 16px
+  }
+
+  .reading-nozzle,
+  .reading-line dl,
+  .reading-problem,
+  .reading-earlier {
+    grid-column: 1 / -1
+  }
+
+  .reading-line dl>div {
+    text-align: left
+  }
+}
+
+@media (max-width: 600px) {
+
+  .readings-sheet header,
+  .readings-body,
+  .readings-sheet form>footer {
+    padding: 14px 16px
+  }
+
+  .readings-fuel,
+  .reading-line,
+  .readings-total {
+    padding-inline: 14px
+  }
+
+  .readings-total {
+    flex-wrap: wrap;
+    gap: 2px 16px
+  }
+
+  .readings-total span {
+    flex-basis: 100%
+  }
+
+  .readings-sheet form>footer>p {
+    margin: 0;
+    flex-basis: 100%
+  }
+
+  .readings-sheet form>footer .button {
+    flex: 1
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .readings-sheet {
+    animation: readings-in .22s ease-out
+  }
+
+  @keyframes readings-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0
+    }
+  }
+}

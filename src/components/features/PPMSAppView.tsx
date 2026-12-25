@@ -7,7 +7,7 @@ import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
 import { canOpen, isManager, isSuperAdmin, needsShift, receiptPages, roleName } from '@/lib/api/permissions';
 import { presetRange } from '@/lib/api/reportRange';
-import { initials, toCsv, today } from '@/lib/utils';
+import { addDays, formatDate, initials, toCsv, today } from '@/lib/utils';
 import { FormError, PageHeading } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 import { PageContent } from '@/components/ui/PageContent';
@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/Select';
 import { AlertsDialog, DetailsDialog, LedgerDialog, siteAlerts } from './InfoDialogs';
 import { LoginScreen } from './LoginScreen';
 import { LogoutDialog } from './LogoutDialog';
+import { MissedDayNote, PastDayNote } from './PastDayNote';
 import { Receiving } from './Receiving';
 import { RecordDialog, type FormDialog } from './RecordDialog';
 import { ShiftSales } from './ShiftSales';
@@ -42,6 +43,9 @@ type Dialog =
   | { type: 'view' | 'ledger'; row: Row }
   | { type: 'toggle'; table: string; row: Row }
   | { type: 'alerts' | 'logout' };
+
+/** Screens that show or take entries of the open shift. */
+const shiftPages = ['Nozzle & Meter Readings', 'Cash and Credit Sales', 'Stock Reconciliation', 'Transactions', ...receiptPages, 'Lubricant Sales', 'NFR Entry'];
 
 const freshFilters = (): Filters => ({ search: '', status: 'All statuses', period: allDates, ...presetRange('Last 7 days', today(), '', '') });
 
@@ -110,7 +114,7 @@ export default function PPMSAppView() {
   const site: string = manager ? user.site : sites.includes(chosenSite) ? chosenSite : allSites;
   const shiftSite = site === allSites ? sites[0] || '' : site;
   const shift = db.shifts.find((s: Row) => s.site === shiftSite && s.status === 'Open');
-  const alerts = siteAlerts(db, site), hasAlerts = alerts.lowTanks.length + alerts.unpaidRent.length > 0;
+  const alerts = siteAlerts(db, site, user), hasAlerts = Object.values(alerts).some((list) => list.length > 0);
 
   function notify(text: string, time = 4200) {
     clearTimeout(toastTimer.current);
@@ -135,11 +139,11 @@ export default function PPMSAppView() {
       notify(added + (problem as Error).message, 15000);
     }
   }
-  function formSaved(kind: string, id: string, isNew: boolean) {
+  function formSaved(kind: string, id: string, isNew: boolean, day?: string) {
     if (kind === 'Organization' && isNew) void switchOrganization(id);
     setDialog(null);
     if (kind === 'User' && isNew) return void sendWelcome(id, 'User added. ');
-    notify('Saved');
+    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? `${formatDate(day)} is closed. Next, open the shift for ${formatDate(addDays(day, 1))}.` : `Saved to ${formatDate(day)}`) : 'Saved'), day ? 7000 : undefined);
   }
   function exportRows(name: string, rows: Row[]) {
     if (!rows.length) return notify('There is nothing to export');
@@ -154,7 +158,7 @@ export default function PPMSAppView() {
 
   const range = filters.period === allDates ? { from: '', to: '' } : presetRange(filters.period, today(), filters.from, filters.to);
   const props: PageProps = {
-    db, full, account: user, site, sites, shiftSite, shift, filters, exportRows, go, notify,
+    db, full, account: user, site, sites, shiftSite, shift, filters, exportRows, go, notify, save,
     setFilters: (change) => setAllFilters((current) => ({ ...current, ...change })),
     open: (kind, row, options) => setDialog({ type: 'form', form: { kind, row, site: row?.site || shiftSite, ...options } }),
     view: (row) => setDialog({ type: 'view', row }),
@@ -236,6 +240,7 @@ export default function PPMSAppView() {
         <PageContent page={page} site={organizationId + site}>
           {stale && <p className="info-box" role="status">These figures may be out of date, because PPMS could not be reached. <button className="text-button" onClick={() => refresh().catch(() => {})}>Refresh</button></p>}
           <div className="print-identity"><BrandLogo />Petrol Pump Management System</div>
+          {(shiftPages.includes(page) || (manager && page === 'Dashboard')) && (shift ? <PastDayNote db={db} shift={shift} /> : <MissedDayNote db={db} site={shiftSite} />)}
           {screen()}
         </PageContent>
         <footer>
@@ -247,7 +252,7 @@ export default function PPMSAppView() {
       {dialog?.type === 'form' && <RecordDialog key={dialog.form.kind + (dialog.form.row?.id || '')} dialog={dialog.form} db={db} full={full} account={user} organizationId={organizationId} sites={sites} onSave={save} onPassword={(current, password) => changePassword(user.email, current, password)} onSaved={formSaved} onWelcome={(id) => { closeDialog(); void sendWelcome(id); }} onClose={closeDialog} />}
       {dialog?.type === 'view' && <DetailsDialog db={db} account={user} row={dialog.row} onClose={closeDialog} />}
       {dialog?.type === 'ledger' && <LedgerDialog db={db} row={dialog.row} onClose={closeDialog} />}
-      {dialog?.type === 'alerts' && <AlertsDialog db={db} site={site} onClose={closeDialog} />}
+      {dialog?.type === 'alerts' && <AlertsDialog db={db} site={site} account={user} go={(next) => { closeDialog(); go(next); }} onClose={closeDialog} />}
       {dialog?.type === 'logout' && <LogoutDialog onCancel={closeDialog} onConfirm={async () => { await leave(); startFresh(); }} />}
       {dialog?.type === 'toggle' && <ToggleDialog table={dialog.table} row={dialog.row} onClose={closeDialog} onConfirm={async () => {
         await save('Status', { table: dialog.table, row: dialog.row.id, active: dialog.row.status === 'Inactive' });

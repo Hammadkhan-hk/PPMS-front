@@ -287,6 +287,89 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   eq([await prices(HEAD), w.products.find((p) => p.id === fuel).price], [{ East: 120, Hill: 120 }, 120], 'every site has the new price');
   await ok(SUPER, 'a new site', 'Site', { organizationId: D, site: 'Lake' }); eq((await prices(HEAD)).Lake, 120, 'a new site starts at the shared price');
 }
+// Price when a shift opens, and deleting a shift --------------------------------------------------------------------------
+{
+  const G = await ok(SUPER, 'fifth organization', 'Organization', { name: 'Epsilon', siteName: 'East' }); await ok(SUPER, 'second site', 'Site', { organizationId: G, site: 'Hill' });
+  const HEAD = await person('ghead', 'Portal Admin', G), ME = await person('gme', 'Operation Manager', G, 'East'), OTHER = await person('gother', 'Operation Manager', G, 'Hill'), at = { site: 'East' };
+  const fuel = await ok(HEAD, 'fuel', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), hsd = await ok(HEAD, 'diesel', 'Product', { name: 'D', code: 'D', type: 'Diesel', price: 200 });
+  const oil = await ok(HEAD, 'oil', 'Product', { ...at, name: 'O', code: 'O', type: 'Lubricant', price: 10, stock: 5, stockWas: 0 });
+  const tank = await ok(HEAD, 'tank', 'Tank', { ...at, name: 'T', product: fuel, capacity: 10000, opening: 5000 }), noz = await ok(HEAD, 'nozzle', 'Nozzle', { ...at, name: 'N', tank, opening: 10 });
+  const till = await ok(HEAD, 'till', 'Account', { ...at, name: 'C', type: 'Cash', opening: 1000 }), buyer = await ok(HEAD, 'buyer', 'Customer', { ...at, name: 'B', contact: 'x', phone: '1', limit: 100000, opening: 0, terms: 30 });
+  await ok(HEAD, 'truck', 'Vehicle', { row: buyer, registration: 'GX-1', type: 'Truck' }); const shop = await ok(HEAD, 'shop', 'Facility', { ...at, name: 'S', type: 'ATM', rent: 50, start: day(0), end: day(30), due: 5 });
+  const w = (who) => ws(who, G), price = async () => (await w(HEAD)).products.find((p) => p.id === fuel).priceBySite, changes = async (who) => (await w(who)).priceHistory.map((h) => [h.site, h.old, h.price, h.by]);
+  const figures = async () => { const now = await as(HEAD, 'select (select sum(balance) from account_balances) cash, (select sum(owed) from customer_balances) owed, (select sum(owed) from supplier_balances) supplier, (select sum(packs) from lubricant_stock) packs'), x = await w(HEAD);
+    return [now[0], x.tanks[0].opening, x.nozzles[0].opening, x.shifts.length, x.meters.length, x.transactions.length, x.receipts.length, x.sales.length, x.nfr.length, x.rentPayments.length]; };
+
+  for (const [bad, value, why] of [['price of zero', { ['price_' + fuel]: 0 }, /greater than zero/], ['price of an oil', { ['price_' + oil]: 5 }, /Choose a product/], ['price of another organization', { ['price_' + PET]: 5 }, /Choose a product/], ['price of nothing', { price_x: 5 }, /Choose a product/]])
+    await no(ME, 'opening with a ' + bad, 'Open shift', { businessDate: day(-2), ...value }, why);
+  eq((await w(HEAD)).shifts.length, 0, 'a refused price opens no shift');
+  const first = await ok(ME, 'open with the old price', 'Open shift', { businessDate: day(-2) }); eq(await changes(HEAD), [], 'the old price leaves no history');
+  await ok(ME, 'reading', 'Reading', { row: noz, closing: 60, testing: 0 }); await ok(ME, 'dip', 'DIP', { row: tank, physical: 4940, dipMm: 5 }); await ok(ME, 'close', 'Close shift', { row: first });
+  await no(OTHER, 'asking about another site', 'Ask to delete shift', { row: first }, forbidden); await no(HEAD, 'admin asking', 'Ask to delete shift', { row: first }, /can delete this shift yourself/); await no(ME, 'manager deleting', 'Delete shift', { row: first }, forbidden);
+  const before = await figures();
+
+  const second = { businessDate: day(-1), ['price_' + fuel]: 110, ['price_' + hsd]: 200, newId: uuid() };
+  const shift = await ok(ME, 'open with a new price', 'Open shift', second); await ok(ME, 'the same form again', 'Open shift', second);
+  eq(await price(), { East: 110, Hill: 100 }, 'only this site has the new price'); eq(await changes(ME), [['East', 100, 110, 'gme']], 'one line of history, and none for the fuel that kept its price');
+  await no(HEAD, 'deleting an older shift', 'Delete shift', { row: first }, /Only the latest shift/); await no(ME, 'asking for an older shift', 'Ask to delete shift', { row: first }, /Only the latest shift/);
+  const reading = await ok(ME, 'reading at the new price', 'Reading', { row: noz, closing: 160, testing: 0 }); eq((await w(ME)).meters.find((m) => m.id === reading).rate, 110, 'the whole shift sells at the new price');
+  const post = (kind, e) => ok(HEAD, 'post ' + (e.type || kind), kind, { ...at, account: till, method: 'Cash', reference: e.type, ...e });
+  await post('Transaction', { type: 'Fuel Collection', amount: 900, party: 'x' }); await post('Transaction', { type: 'Expense', amount: 1500, party: 'x' }); await post('Transaction', { type: 'Customer Credit Fuel Sale', customer: buyer, vehicle: (await w(HEAD)).customers[0].vehicles[0].id, meter: reading, qty: 10 }); await post('Transaction', { type: 'Customer Payment', customer: buyer, amount: 500 });
+  const wrong = await post('Transaction', { type: 'Expense', amount: 7, party: 'x', reference: 'voided' }); await ok(HEAD, 'void', 'Void', { row: wrong, notes: 'typo' });
+  await post('Transaction', { type: 'Fuel Stock Receipt', delivery: 'new', party: 'PSO', tank, qty: 100, rate: 90, method: 'Credit' });
+  await post('Receipt', { product: oil, qty: 20, party: 'PSO', reference: 'OD', date: day(-1) }); await post('Sale', { product: oil, qty: 3 }); await post('NFR', { facility: shop, period: day(0).slice(0, 7), due: day(0), amount: 50, received: 20 });
+  await ok(ME, 'dip', 'DIP', { row: tank, physical: 4900, dipMm: 5 }); await ok(ME, 'sales split', 'Sales split', { row: shift, split: { [fuel]: { credit: 10, card: 0, own: 0 } } }); await ok(ME, 'close second', 'Close shift', { row: shift });
+
+  const asked = await ok(ME, 'manager asks, without a reason', 'Ask to delete shift', { row: shift }); await no(ME, 'asking twice', 'Ask to delete shift', { row: shift }, /already asked/);
+  eq((await w(HEAD)).deleteRequests.map((r) => [r.site, r.status, r.by, r.shift]), [['East', 'Waiting', 'gme', shift]], 'the admin sees who asked'); eq((await w(OTHER)).deleteRequests, [], 'another manager does not');
+  await no(ME, 'manager declining', 'Decline deletion', { row: asked }, forbidden); await no(ADMINB, 'other organization declining', 'Decline deletion', { row: asked }, forbidden); await no(ADMINB, 'other organization deleting', 'Delete shift', { row: shift }, forbidden);
+  await ok(HEAD, 'decline', 'Decline deletion', { row: asked, notes: 'Looks right' }); await no(HEAD, 'declining twice', 'Decline deletion', { row: asked }, /already answered/);
+  eq((await w(ME)).deleteRequests.map((r) => [r.status, r.answer, r.decidedBy]), [['Declined', 'Looks right', 'ghead']], 'the manager sees the answer'); eq((await w(HEAD)).shifts.length, 2, 'and the shift is still there');
+  await ok(ME, 'manager asks again', 'Ask to delete shift', { row: shift, notes: 'Wrong meters' });
+
+  await ok(HEAD, 'stock corrected down', 'Product', { ...at, row: oil, name: 'O', code: 'O', stock: 2, stockWas: 22 });
+  await no(HEAD, 'delete that would leave less than no packs', 'Delete shift', { row: shift }, /O would have less than zero packs/); eq((await w(HEAD)).shifts.length, 2, 'nothing is half deleted');
+  await ok(HEAD, 'stock back', 'Product', { ...at, row: oil, name: 'O', code: 'O', stock: 22, stockWas: 2 });
+  const untouched = (await q('select count(*)::int n from transactions'))[0].n;
+  await ok(HEAD, 'delete a closed shift, without a reason', 'Delete shift', { row: shift }); await no(HEAD, 'deleting twice', 'Delete shift', { row: shift }, /was deleted/);
+  eq(await figures(), before, 'every balance, stock, meter and list is what it was before the shift'); eq((await q('select count(*)::int n from transactions'))[0].n, untouched, 'and nothing left the database');
+  eq((await w(ME)).deleteRequests[0].status, 'Approved', 'the manager sees it was deleted'); eq((await w(ME)).shifts.map((s) => s.id), [first], 'and no longer sees the shift');
+  const kept = await w(SUPER), gone = kept.shifts.find((s) => s.id === shift); eq([gone.status, gone.deletedBy, kept.transactions.filter((t) => t.shift === shift).length, kept.transactions.find((t) => t.id === wrong).status], ['Deleted', 'ghead', 6, 'Void'], 'the Super Admin still sees the shift and what was in it');
+  eq((await as(HEAD, "select actor_name, action from audit_log where record_id = $1 and new_values->>'status' = 'deleted'", [shift])).length, 1, 'one line in the change history'); eq((await price()).East, 110, 'the price stays');
+  for (const kind of ['Reopen', 'Sales split', 'Ask to delete shift', 'Close shift']) await no(kind.startsWith('Ask') ? ME : HEAD, kind + ' of a deleted shift', kind, { row: shift, notes: 'x', split: {} }, /deleted|closed/);
+
+  const again = await ok(ME, 'open that day again', 'Open shift', { businessDate: day(-1) }); eq((await w(ME)).shifts[0].stockOpening[tank], 4940, 'from the dip before the deleted shift');
+  await ok(ME, 'reading again', 'Reading', { row: noz, closing: 100, testing: 0 }); eq((await w(ME)).meters.at(-1).opening, 60, 'and from its meter');
+  await post('Transaction', { type: 'Expense', amount: 5, party: 'x' }); await post('NFR', { facility: shop, period: day(0).slice(0, 7), due: day(0), amount: 50, received: 0 }); // The same reference and month as in the deleted shift.
+  await ok(SUPER, 'delete an open shift', 'Delete shift', { row: again, notes: 'Test' }); eq(await figures(), before, 'an open shift too');
+  await no(HEAD, 'the shift before a deleted one', 'Delete shift', { row: first }, /Only the latest shift/); await no(ME, 'asking for it', 'Ask to delete shift', { row: first }, /Only the latest shift/); eq((await w(HEAD)).shifts.map((s) => s.latest), [false], 'the shift before a deleted one does not become the latest');
+  await ok(HEAD, 'reopen the shift before it', 'Reopen', { row: first, notes: 'x' }); await ok(HEAD, 'close it again', 'Close shift', { row: first });
+  await no(ME, 'a manager skipping a day', 'Open shift', { businessDate: day(0) }, /last shift was for .* so the next one to open is/);
+  const today = await ok(HEAD, 'an admin may skip a day', 'Open shift', { ...at, businessDate: day(0) }); await ok(HEAD, 'delete it', 'Delete shift', { row: today });
+  // A shift left open for two days: closed late with the meter of the day it should have closed, then the missed day, then today.
+  const missed = await ok(ME, 'the missed day can still be opened', 'Open shift', { businessDate: day(-1) }); eq((await w(HEAD)).shifts.map((s) => s.latest), [true, false], 'and can be deleted, though a deleted shift had a later date');
+  await no(ME, 'a delivery dated another day than the shift', 'Receipt', { product: oil, qty: 1, party: 'PSO', reference: 'late', date: day(0) }, /goes into that day/); await ok(ME, 'its reading', 'Reading', { row: noz, closing: 90, testing: 0 }); 
+  { const late = (kind, e) => ok(ME, 'late ' + (e.type || kind), kind, { account: till, method: 'Cash', reference: 'late', ...e }), old = await w(HEAD);
+    await late('Transaction', { type: 'Expense', amount: 5, party: 'x' }); await late('Receipt', { product: fuel, tank, date: day(-1), vehicleNumber: 'TL', orderRef: 'late fuel', invoiceNumber: 'late fuel', arrivalTime: '10:00', dipTime: '10:30', productQty: 10, requiredDip: 1550, actualDip: 1546, orderQty: 10 }); await late('Receipt', { product: oil, qty: 2, party: 'PSO', reference: 'late oil', date: day(-1) }); await late('Sale', { product: oil, qty: 1 });
+    const bill = await late('NFR', { facility: shop, period: day(-1).slice(0, 7), due: day(-1), amount: 50, received: 0 }); await late('Rent payment', { row: bill, amount: 20 }); await late('Price', { row: fuel, newprice: 115, ['snap_' + noz]: 90, notes: 'late price' }); await ok(ME, 'final reading at the new price', 'Reading', { row: noz, closing: 90, testing: 0 });
+    const now = await w(HEAD); for (const k of ['meters', 'transactions', 'receipts', 'sales', 'nfr', 'rentPayments']) { const added = now[k].filter((r) => !old[k].some((o) => o.id === r.id)); eq([added.length > 0, added.every((r) => r.date === day(-1) && r.createdAt)], [true, true], k + ' typed today go into the day of the late shift'); }
+    eq([now.priceHistory[0].reason, now.priceHistory[0].day, now.priceHistory[0].at.slice(0, 10)], ['late price', day(-1), day(0).split('-').reverse().join('/')], 'a new price shows its shift, and when it was really typed'); }
+  await ok(ME, 'its dip', 'DIP', { row: tank, physical: 4910, dipMm: 5 }); await ok(ME, 'close it', 'Close shift', { row: missed }); await ok(ME, 'open today', 'Open shift', { businessDate: day(0) });
+  eq((await w(HEAD)).meters.filter((m) => m.closing > m.opening).map((m) => [m.date, m.closing - m.opening]), [[day(-2), 50], [day(-1), 30]], 'each day keeps its own litres');
+  { const typed = (await w(HEAD)).meters.at(-1); eq([typed.date, new Date(Date.parse(typed.createdAt) + 5 * 36e5).toISOString().slice(0, 10)], [day(-1), day(0)], 'the entry counts for the missed day, and says when it was really typed'); }
+  // All readings on one sheet: all saved, or none.
+  { const noz3 = await ok(HEAD, 'second nozzle', 'Nozzle', { ...at, name: 'N2', tank, opening: 500 }), now = (await w(ME)).shifts[0].id, sheet = (readings, shift = now) => ({ shift, readings }), litres = async () => (await w(ME)).meters.filter((m) => m.shift === now).map((m) => [m.nozzle === noz3 ? 'N2' : 'N', m.closing, m.testing, m.final]).sort();
+    await no(ME, 'a sheet with one wrong reading', 'Readings', sheet([{ row: noz, closing: 120, testing: 0 }, { row: noz3, closing: 400, testing: 0 }]), /^N2: The closing meter cannot be below/); eq(await litres(), [], 'then none is saved');
+    await no(ME, 'a sheet that empties the tank', 'Readings', sheet([{ row: noz, closing: 3090, testing: 0 }, { row: noz3, closing: 3500, testing: 0 }]), /^N2: This is more than the/); eq(await litres(), [], 'none is saved');
+    await no(ME, 'an empty sheet', 'Readings', sheet([]), /at least one reading/); await no(ME, 'a sheet for a closed shift', 'Readings', sheet([{ row: noz, closing: 120, testing: 0 }], missed), /no longer open/);
+    await no(OTHER, 'a sheet of another site', 'Readings', sheet([{ row: noz, closing: 120, testing: 0 }]), /Open a shift for this site first/); await no(ME, 'a nozzle that does not exist', 'Readings', sheet([{ row: uuid(), closing: 1, testing: 0 }]), forbidden);
+    await ok(ME, 'both readings at once', 'Readings', sheet([{ row: noz, closing: 120, testing: 5 }, { row: noz3, closing: 540.5, testing: 0 }])); eq(await litres(), [['N', 120, 5, true], ['N2', 540.5, 0, true]], 'both are saved');
+    await ok(HEAD, 'an admin corrects one', 'Readings', { ...at, ...sheet([{ row: noz, closing: 125, testing: 5 }]) }); eq(await litres(), [['N', 125, 5, true], ['N2', 540.5, 0, true]], 'and the other stays'); }
+  // Another site, whose only shift was deleted: the opening meter can be corrected.
+  const tank2 = await ok(HEAD, 'tank at Hill', 'Tank', { site: 'Hill', name: 'T', product: fuel, capacity: 100, opening: 50 }), noz2 = await ok(HEAD, 'nozzle at Hill', 'Nozzle', { site: 'Hill', name: 'N', tank: tank2, opening: 1 }), only = await ok(OTHER, 'shift at Hill', 'Open shift', { businessDate: day(0) });
+  await ok(OTHER, 'reading at Hill', 'Reading', { row: noz2, closing: 9, testing: 0 }); await ok(HEAD, 'delete the only shift', 'Delete shift', { row: only });
+  await ok(HEAD, 'opening meter can be corrected again', 'Nozzle', { site: 'Hill', row: noz2, name: 'N', tank: tank2, opening: 25 }); eq((await w(HEAD)).nozzles.find((n) => n.id === noz2).opening, 25, 'corrected');
+}
 // Sign-in guards
 for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])
   try { await q(sql); note(false, n, 'allowed'); } catch (e) { note(/PPMS/.test(e.message), n, e.message); }

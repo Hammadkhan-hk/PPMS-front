@@ -9,7 +9,7 @@ The SQL is in `supabase/migrations`, one file per module, run in name order. The
 - **Shared columns.** Records at a site carry `organization_id` and `site_id`. Links between tables include the site or organization, so the database itself refuses an account, customer, tank or shift from somewhere else.
 - **Dates.** An entry has no business date of its own. It takes the date of its shift.
 - **Nothing derived is stored twice.** Balances, amounts owed, lubricant stock and tank variance are views in the `balances` migration.
-- **Posted entries never change.** Admins void them with a reason. Nothing is deleted, except a tank nobody has used.
+- **Posted entries never change.** Admins void them with a reason. Nothing is deleted, except a tank nobody has used. A deleted shift only gets the status `deleted`, and so do its posted entries. Balances count `posted` entries, so nothing in it counts. Anything new that reads readings, dips or shifts must leave out shifts with that status.
 - **Access follows `docs/ROLE_ACCESS.md`**, using row level security for reading and `save()` for every change. Nobody can write to a table directly. Visitors who are not signed in have no access to any table.
 - **Numbers.** Amounts are never rounded (decided by the product owner on 2026-12-22): Rs 1,234.567 is saved as Rs 1,234.567. Litres have 3 decimals and rates 4, so money has 7, which holds litres times rate exactly. Only received fuel litres are cut to 3 decimals, because that sum divides by the dip and may never end. Screens show the full amount, so a list always adds up to its total.
 - **Ids** are random UUIDs, so the app can choose an id before saving, and a form sent twice is saved once. The Postgres skill prefers time-ordered ids for very large tables. A fuel station's volume does not need them, and Postgres 17 does not have them built in.
@@ -41,6 +41,8 @@ Also new: a customer, account, facility, tank or nozzle stays at the site it was
 `save()` checks the role and site, then takes a lock on the site so two people cannot spend the same money or stock at once. It then runs the rules for that form:
 
 - Opening a shift carries forward the last meters and dips. Closing needs a final reading for each active nozzle and a dip for each active tank.
+- Opening a shift can also change prices at that site. No reading is split, because nothing has been sold yet.
+- Only a site's latest shift can be deleted, because the next one starts from its meters and dips.
 - A price change splits the readings in open shifts at the meter figure given, at the sites it applies to.
 - `site_prices` holds a site's own price. A site without one uses `products.price`. Changing all sites sets `products.price` and clears the site prices. The history has one line per site.
 - Credit limits, account balances, amounts owed, rent left to pay, tank capacity, tank stock and lubricant stock are checked before anything is saved.

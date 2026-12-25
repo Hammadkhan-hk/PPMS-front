@@ -29,6 +29,7 @@ export function Drawer({ title, onClose, children, variant = 'drawer', closeOnOu
       className={variant === 'drawer' ? 'drawer tank-form-drawer' : 'tank-dialog'}
       aria-labelledby="drawer-title"
       onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClose={() => { if (ref.current && !ref.current.open) onClose(); }}
       onMouseDown={(event) => { if (closeOnOutsideClick && event.target === event.currentTarget) onClose(); }}
     >
       <div className="drawer-head">

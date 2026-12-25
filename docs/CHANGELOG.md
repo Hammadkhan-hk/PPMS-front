@@ -1,5 +1,19 @@
 # PPMS change history
 
+## 2026-12-26 — Price when a shift opens, and deleting a shift
+Needs the database migration `20261225234807_shift_price_and_delete.sql`, applied before the app goes live.
+- Opening a shift asks whether the price changed. "No" keeps the old price. "Yes" takes a new price per fuel, for that site and the whole shift, and adds it to price history.
+- Price history shows who changed each price.
+- Super Admins and Admins can delete the last shift a site opened, open or closed, from Shift History. The shift before it cannot be deleted after that. A reason is optional. Everything in it stops counting, and balances, meters and stock go back to what they were before.
+- Deleting is a soft delete. The Super Admin still sees deleted shifts and their figures in Shift History, marked Deleted.
+- Site Managers can ask an admin to delete the latest shift. Admins see requests in the alerts (bell), on the Dashboard and in Shift History, and delete or decline. The Super Admin sees them in Shift History only.
+- All meter readings can be entered on one full screen: every nozzle by fuel, with litres and sales while typing. They are saved together or not at all, and leaving with unsaved figures asks first. Recording one nozzle alone stays.
+- Managers open days in order: the calendar only allows the day after the last shift, so a missed day cannot be skipped. Admins may skip days.
+- When the open shift is for a past day, screens and forms say that everything is saved to that day. Deliveries take the shift's day, rent bills start with it, and price history shows which shift a price was for.
+- A shift still open two hours after its 24 hours is late: the manager and Admin see it in the alerts.
+- The shift report shows when the shift was really opened and closed, and when each entry was typed and changed. Shift History shows when each shift closed.
+- Site Managers can open Shift History without an open shift.
+
 ## 2026-12-25 — Dropdowns, tidier pages and cards that come in
 No database change.
 - Every dropdown is now the same PPMS one (`components/ui/Select.tsx`, `src/select.css`): in the top bar, above tables and in all forms. It opens in PPMS colours with a tick on the chosen item, shows a second line where it helps (a tank's fuel, a shift's status), and works by mouse, touch and keyboard, including typing the first letters. A plain browser select stays underneath, so forms and required fields work as before.

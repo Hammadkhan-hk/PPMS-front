@@ -360,3 +360,35 @@ input[type=radio] {
 .logout-dialog h2 {
     font-size: var(--text-drawer)
 }
+
+/* All meter readings on one screen: the meters are the largest thing on it. */
+.readings-sheet h2 {
+    font-size: var(--text-drawer);
+    line-height: 1.3
+}
+
+.reading-line input[name=closing],
+.reading-meter b {
+    font-size: var(--text-heading);
+    line-height: 1.4
+}
+
+.readings-sheet dl>div,
+.readings-sheet dt,
+.readings-sheet label span,
+.reading-nozzle small,
+.reading-problem,
+.reading-earlier,
+.readings-fuel span,
+.readings-sheet footer>p {
+    font-size: var(--text-label)
+}
+
+.readings-sheet dd {
+    font-size: var(--text-body)
+}
+
+.readings-sheet footer dd {
+    font-size: var(--text-heading);
+    line-height: 1.3
+}

@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Droplets, Receipt } from 'lucide-react';
+import { CalendarClock, Droplets, Receipt, Trash2 } from 'lucide-react';
 import { loadHistory } from '@/lib/api/backend';
 import { balance, money, number, type Row } from '@/lib/api/model';
-import { priceText, tankLevels } from '@/lib/api/operations';
-import { isManager, roleName } from '@/lib/api/permissions';
-import { formatDate, plural } from '@/lib/utils';
+import { closedLate, priceText, shiftDue, tankLevels } from '@/lib/api/operations';
+import { isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
+import { formatDate, formatMoment, plural } from '@/lib/utils';
 import { DataTable, Details } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 
 const hidden = new Set(['id', 'organizationId', 'final', 'manager', 'stockBySite', 'notes', 'delivery', 'billed']);
 const labels: Record<string, string> = {
   qty: 'Quantity', party: 'Party', businessDate: 'Business date', limit: 'Credit limit', terms: 'Days to pay', due: 'Due', rent: 'Monthly rent',
-  voidReason: 'Void reason', destination: 'Moved to', opening: 'Opening', number: 'Account number', start: 'Starts', end: 'Ends',
+  voidReason: 'Void reason', destination: 'Moved to', opening: 'Opening', number: 'Account number', start: 'Starts', end: 'Ends', createdAt: 'Entered on', updatedAt: 'Last changed on',
 };
 /** Fields that hold another record's id, and where to find its name. */
 const links: Record<string, string> = { product: 'products', tank: 'tanks', nozzle: 'nozzles', account: 'accounts', destination: 'accounts', customer: 'customers', facility: 'facilities' };
@@ -22,6 +22,7 @@ function readable(db: Row, key: string, value: unknown, row: Row) {
   if (key === 'shift') return formatDate(db.shifts.find((s: Row) => s.id === value)?.date);
   if (key === 'meter') return db.nozzles.find((n: Row) => n.id === db.meters.find((m: Row) => m.id === value)?.nozzle)?.name || '—';
   if (key === 'vehicle') return db.customers.find((c: Row) => c.id === row.customer)?.vehicles.find((v: Row) => v.id === value)?.registration || '—';
+  if (key === 'createdAt' || key === 'updatedAt') return formatMoment(String(value));
   if (key === 'role') return roleName(String(value));
   if (moneyFields.has(key)) return money(Number(value));
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return formatDate(String(value));
@@ -72,21 +73,25 @@ export function LedgerDialog({ db, row, onClose }: { db: Row; row: Row; onClose:
   );
 }
 
-/** Unpaid rent and tanks that need fuel at the sites on screen. */
-export function siteAlerts(db: Row, site: string) {
+/** Unpaid rent, tanks that need fuel, for managers and Admins shifts that should have closed and, for an Admin, requests to delete a shift, at the sites on screen. */
+export function siteAlerts(db: Row, site: string, account: Row) {
   const here = (r: Row) => site === 'All Sites' || r.site === site;
   return {
+    lateShifts: (isSuperAdmin(account) ? [] : db.shifts.filter((s: Row) => here(s) && s.status === 'Open' && closedLate(db, s))) as Row[],
+    deleteRequests: (account.role === 'Portal Admin' ? db.deleteRequests.filter((r: Row) => here(r) && r.status === 'Waiting') : []) as Row[],
     unpaidRent: db.nfr.filter((r: Row) => here(r) && r.status !== 'Void' && r.received < r.amount) as Row[],
     lowTanks: db.tanks.filter((t: Row) => here(t) && t.status !== 'Inactive' && tankLevels(db, t).expected < t.capacity * 0.3) as Row[],
   };
 }
 
-export function AlertsDialog({ db, site, onClose }: { db: Row; site: string; onClose: () => void }) {
-  const { unpaidRent, lowTanks } = siteAlerts(db, site);
+export function AlertsDialog({ db, site, account, go, onClose }: { db: Row; site: string; account: Row; go: (page: string) => void; onClose: () => void }) {
+  const { unpaidRent, lowTanks, lateShifts, deleteRequests } = siteAlerts(db, site, account);
   return (
     <Drawer title="Alerts" closeOnOutsideClick onClose={onClose}>
       <div className="drawer-body">
-        {!unpaidRent.length && !lowTanks.length && <p>No low tanks and no unpaid rent.</p>}
+        {!unpaidRent.length && !lowTanks.length && !lateShifts.length && !deleteRequests.length && <p>Nothing needs your attention.</p>}
+        {lateShifts.map((s) => <div className="info-box" key={s.id}><CalendarClock size={20} /><p>The shift for {formatDate(s.date)} at {s.site} is still open. It should have closed on {formatMoment(shiftDue(db, s))}. <button className="text-button" onClick={() => go('Nozzle & Meter Readings')}>Open meter readings</button></p></div>)}
+        {deleteRequests.map((r) => <div className="info-box" key={r.id}><Trash2 size={20} /><p>{r.by || 'The manager'} asks to delete the shift for {formatDate(r.date)} at {r.site}.{r.reason && ` Reason: ${r.reason}`} <button className="text-button" onClick={() => go('Shift History')}>Open Shift History</button></p></div>)}
         {lowTanks.map((tank) => <div className="info-box" key={tank.id}><Droplets size={20} /><p>{tank.name} at {tank.site} is down to {number(tankLevels(db, tank).expected)} L, below 30% of its capacity.</p></div>)}
         {!!unpaidRent.length && <div className="info-box"><Receipt size={20} /><p>{plural(unpaidRent.length, 'rent bill')} not fully paid: {money(unpaidRent.reduce((n, r) => n + r.amount - r.received, 0))} still owed.</p></div>}
       </div>
