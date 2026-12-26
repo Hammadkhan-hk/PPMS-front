@@ -12,7 +12,7 @@ export function StockTable({ db, rows, showSite, totals }: { db: Row; rows: Stoc
   return (
     <div className="table-scroll">
       <table className="stock-table">
-        <thead><tr>{['Tank', 'Level', 'Opening', 'Received', 'Sold', 'Closing', 'Gain or loss'].map((name) => <th key={name}>{name}</th>)}</tr></thead>
+        <thead><tr>{['Tank', 'Level', 'Opening', 'Received', 'Sold and testing', 'Closing', 'Gain or loss'].map((name) => <th key={name}>{name}</th>)}</tr></thead>
         <tbody>{rows.map((t) => (
           <tr key={t.id}>
             <td><strong>{t.name}</strong><small>{t.productName}{showSite && ', ' + t.site}</small></td>
@@ -22,12 +22,12 @@ export function StockTable({ db, rows, showSite, totals }: { db: Row; rows: Stoc
             </td>
             <td data-label="Opening">{number(t.opening)}</td>
             <td data-label="Received">{number(t.received)}</td>
-            <td data-label="Sold">{number(t.sold)}</td>
+            <td data-label="Sold and testing">{number(t.sold)}</td>
             <td data-label="Closing"><strong>{number(t.closing)}</strong><small>{!t.measured ? 'Expected, no dip yet' : t.dipMm != null ? `Dip ${number(t.dipMm)} mm` : 'Dip'}</small></td>
             <td data-label="Gain or loss">{t.variance == null ? 'Not measured' : <><GainLoss litres={t.variance} /><small>{percentText(t.percent)}</small></>}</td>
           </tr>))}
         </tbody>
-        {totals && rows.length > 1 && <tfoot><tr><td>All tanks</td><td /><td data-label="Opening">{number(totals.opening)}</td><td data-label="Received">{number(totals.received)}</td><td data-label="Sold">{number(totals.sold)}</td><td data-label="Closing">{number(totals.closing)}</td><td data-label="Gain or loss">{totals.variance == null ? 'Not measured' : <GainLoss litres={totals.variance} />}</td></tr></tfoot>}
+        {totals && rows.length > 1 && <tfoot><tr><td>All tanks</td><td /><td data-label="Opening">{number(totals.opening)}</td><td data-label="Received">{number(totals.received)}</td><td data-label="Sold and testing">{number(totals.sold)}</td><td data-label="Closing">{number(totals.closing)}</td><td data-label="Gain or loss">{totals.variance == null ? 'Not measured' : <GainLoss litres={totals.variance} />}</td></tr></tfoot>}
       </table>
     </div>
   );

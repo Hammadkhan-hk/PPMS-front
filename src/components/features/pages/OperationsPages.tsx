@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCheck, Droplets, Eye, Fuel, History, ListChecks, Package, Pencil, Plus, Receipt, Trash2, Users, Wallet } from 'lucide-react';
 import { liters, money, number, outstanding, revenue, type Row } from '@/lib/api/model';
-import { closedLate, fuelSales, shiftOrder, tankLevels } from '@/lib/api/operations';
+import { closedLate, fuelSales, salesByPayment, shiftOrder, tankLevels } from '@/lib/api/operations';
 import { canUse, isManager, isSuperAdmin } from '@/lib/api/permissions';
 import { formatDate, formatMoment } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading, Stats } from '@/components/ui/Display';
 import { PageView } from '@/components/ui/PageContent';
 import { Swap } from '@/components/ui/Swap';
 import { Tabs } from '@/components/ui/Tabs';
+import { PaymentLines } from '../PaymentLines';
 import { ReadingsSheet } from '../ReadingsSheet';
 import { DeleteRequests, DeleteShiftButton } from '../ShiftDeletion';
 import { AddButton, ExportButton, FilterBar, GainLoss, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
@@ -81,7 +82,7 @@ export function StockPage({ page }: { page: PageProps }) {
       return <section className="panel tank-card" key={t.id}>
         <div className="panel-head"><div><h2>{t.name}</h2><p>{nameOf(db.products, t.product)} · {t.site}</p></div><Droplets size={22} /></div>
         <div className="tank-level"><div style={{ height: Math.min(100, percent) + '%' }}>{percent > 0 && <i className="tank-wave" />}</div><strong>{percent.toFixed(1)}%<small>of {number(t.capacity)} L</small></strong></div>
-        <Details items={[['Opening stock', number(t.opening) + ' L'], ['Received', number(receipts) + ' L'], ['Sold', number(sold) + ' L'], ['Expected', number(expected) + ' L'],
+        <Details items={[['Opening stock', number(t.opening) + ' L'], ['Received', number(receipts) + ' L'], ['Sold and testing', number(sold) + ' L'], ['Expected', number(expected) + ' L'],
           ['Dip (MM)', dipMm == null ? '—' : number(dipMm)], ['Measured dip', physical == null ? 'Not recorded' : number(physical) + ' L'], ['Gain or loss', variance == null ? '—' : <GainLoss key="g" litres={variance} />]]} />
         <button className="button full" disabled={shift?.status !== 'Open'} onClick={() => page.open('DIP', t)}><Plus size={16} />{shift?.status === 'Open' ? 'Record dip' : 'Open a shift to record a dip'}</button>
       </section>;
@@ -147,7 +148,7 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
   const deleted = shift.status === 'Deleted';
   const db: Row = deleted ? { ...page.db, ...page.db.deleted } : page.db;
   const inShift = (table: string): Row[] => db[table].filter((r: Row) => r.shift === shift.id && r.status !== 'Void');
-  const meters = inShift('meters');
+  const meters = inShift('meters'), payment = salesByPayment(db, new Set([shift.id])), expenses = total(inShift('transactions').filter((r) => r.type === 'Expense'), (r) => r.amount);
   return <>
     <button className="text-button" onClick={back}><ArrowLeft size={16} />Back to shift history</button>
     <PageHeading title={'Shift report, ' + formatDate(shift.date)} note={shift.site}>
@@ -159,7 +160,11 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
     {deleted && <div className="info-box"><Trash2 size={20} /><p>Deleted by {shift.deletedBy || 'an admin'} on {formatMoment(shift.deletedAt)}. {shift.deleteReason ? 'Reason: ' + shift.deleteReason : 'No reason given.'} These figures are not in any balance, stock or report.</p></div>}
     <Stats items={[
       { label: 'Fuel sales', value: money(total(meters, revenue)), icon: Fuel },
+      { label: 'Expenses', value: money(expenses), icon: Receipt },
+      { label: 'Net cash after expenses', value: money(payment.cash.amount - expenses), icon: Wallet, note: 'Fuel cash less expenses' },
       { label: 'Net litres', value: number(total(meters, liters)), icon: Droplets },
+    ]} />
+    <Stats items={[
       { label: 'Lubricant sales', value: money(total(inShift('sales'), (r) => r.qty * r.rate)), icon: Package },
       { label: 'Rent billed', value: money(total(inShift('nfr'), (r) => r.amount)), icon: Building2 },
     ]} />
@@ -167,6 +172,9 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
       <DataTable headers={['Nozzle', 'Fuel', 'Opening', 'Closing', 'Testing', 'Net litres', 'Rate', 'Revenue', 'Entered on']} empty="No readings in this shift."
         rows={meters.map((m) => ({ key: m.id, cells: [nameOf(db.nozzles, m.nozzle), nameOf(db.products, m.product), number(m.opening), number(m.closing), number(m.testing), number(liters(m)), money(m.rate), money(revenue(m)), entered(m)] }))} />
     </section>
+    {payment.metered.litres > 0 && <section className="panel section-gap" aria-label="How fuel was paid for"><div className="panel-head"><h2>How fuel was paid for</h2></div>
+      <div className="payment-lines"><PaymentLines sales={payment} expenses={expenses} /></div>
+    </section>}
     <section className="panel section-gap"><div className="panel-head"><h2>Transactions</h2></div>
       <DataTable headers={['Type', 'Party', 'Reference', 'Amount', 'Entered on']} empty="No transactions in this shift." rows={inShift('transactions').map((t) => ({ key: t.id, cells: [t.type, t.party || '—', t.reference, money(t.amount), entered(t)] }))} />
     </section>

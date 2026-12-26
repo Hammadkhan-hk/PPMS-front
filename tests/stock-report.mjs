@@ -36,9 +36,9 @@ const db = {
   rentPayments: [{ id: 'p', site: 'A', shift: 's1', account: 'hbl', amount: 7 }], nfr: [], customers: [],
 };
 
-// One shift: testing goes back into the tank, so it is not sold.
+// One shift: testing is not a sale, but it left the tank.
 let r = dailyReport(db, 'A', day, 's1'), [one, two] = r.stock;
-assert.deepEqual([one.opening, one.received, one.sold, one.closing, one.variance, one.percent.toFixed(2)], [13791, 0, 643, 13153, 5, '0.78']);
+assert.deepEqual([one.opening, one.received, one.sold, one.closing, one.variance, one.percent.toFixed(2)], [13791, 0, 691, 13153, 53, '8.24']);
 assert.deepEqual([two.sold, two.variance, two.percent], [0, -20, null], 'a loss with no sales has no percentage');
 assert.deepEqual(one.meters.map((m) => m.name), ['N2', 'N10'], 'nozzles in number order');
 assert.deepEqual(r.stock.map((t) => t.id), ['T1', 'T2'], 'an unused tank that is turned off, and other sites, are left out');
@@ -49,7 +49,7 @@ r = dailyReport(db, 'A', day, 's2');
 assert.deepEqual([r.stock[0].opening, r.stock[0].received, r.stock[0].sold, r.stock[0].variance, r.stock[0].dipMm], [13153, 500, 110.1, -42.9, 1500]);
 assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.closing, r.money.cash, r.money.bank], [6207, 20, 55, 6172, 870, 5302], 'a transfer between own accounts is neither in nor out');
 r = dailyReport(db, 'A', day);
-assert.deepEqual([r.shifts.length, r.stock[0].opening, r.stock[0].closing, r.stock[0].variance, r.totals.variance, r.managers], [2, 13791, 13500, -37.9, -57.9, 'Nazar, Ali']);
+assert.deepEqual([r.shifts.length, r.stock[0].opening, r.stock[0].closing, r.stock[0].variance, r.totals.variance, r.managers], [2, 13791, 13500, 10.1, -9.9, 'Nazar, Ali']);
 assert.deepEqual([r.expenses, r.expenseRows.length, r.expenseRows[0].accountName], [50, 1, 'Till']);
 assert.ok(Math.abs(r.fuelSales - (643 * 303.72 + 100 * 303.72 + 10.1 * 310)) < 1e-6, 'recorded rates');
 
@@ -57,7 +57,7 @@ assert.ok(Math.abs(r.fuelSales - (643 * 303.72 + 100 * 303.72 + 10.1 * 310)) < 1
 r = dailyReport(db, 'A', next);
 assert.deepEqual([r.open, r.stock[0].closing, r.stock[0].measured, r.stock[0].variance, r.totals.variance], [true, 13490, false, null, null]);
 const both = { from: day, to: next }, range = stockRows(db, 'A', both)[0];
-assert.deepEqual([range.opening, range.closing, range.measured, range.variance], [13791, 13490, false, -37.9]);
+assert.deepEqual([range.opening, range.closing, range.measured, range.variance], [13791, 13490, false, 10.1]);
 for (const t of [...stockRows(db, 'All Sites', both), ...dailyReport(db, 'A', day).stock]) assert.ok(Math.abs(t.opening + t.received - t.sold + (t.variance ?? 0) - t.closing) < 1e-6, 'the line adds up: ' + t.name);
 
 // The closing balance is the same "Cash and bank" as the dashboard card.
@@ -65,4 +65,4 @@ for (const range of [both, { from: day, to: day, shiftIds: new Set(['s1', 's2'])
   assert.ok(Math.abs(moneyFlow(db, site, range).closing - dashboardFigures(db, site, range).funds) < 1e-6, 'closing balance ' + site);
 assert.deepEqual(reportDays(db, 'A'), [next, day]);
 assert.equal(dailyReport(db, 'A', '2026-01-01').stock.length, 0);
-console.log('Passed: tank stock adds up, testing left out, several shifts in a day, open shifts, deliveries, voids, and balances that match the dashboard.');
+console.log('Passed: tank stock adds up, testing out of the tank but not sold, several shifts in a day, open shifts, deliveries, voids, and balances that match the dashboard.');

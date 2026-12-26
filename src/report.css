@@ -197,7 +197,7 @@
 
 .sheet-totals {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px 28px;
   padding: 20px 24px;
   border-radius: 6px;
@@ -269,6 +269,14 @@
 .sheet-lines dd {
   white-space: nowrap;
   font-variant-numeric: tabular-nums
+}
+
+.sheet-after {
+  margin-top: 12px
+}
+
+.payment-lines {
+  padding: 0 20px 20px
 }
 
 .sheet-lines .sheet-sum :is(dt, dd) {

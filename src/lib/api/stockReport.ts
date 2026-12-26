@@ -1,5 +1,6 @@
-import { liters, revenue, type Row } from './model';
+import { liters, pumped, revenue, type Row } from './model';
 import { dashboardFigures, type DateRange } from './dashboard';
+import { salesByPayment } from './operations';
 import { businessDate, inReportRange } from './reportRange';
 
 const sum = (rows: Row[], value: (r: Row) => number) => rows.reduce((total, r) => total + value(r), 0);
@@ -10,7 +11,9 @@ const atSite = (site: string) => (r: Row) => site === 'All Sites' || r.site === 
 
 export type StockRow = {
   id: string; name: string; site: string; product: string; productName: string; capacity: number;
-  opening: number; received: number; sold: number;
+  opening: number; received: number;
+  /** Everything pumped out, testing included. */
+  sold: number;
   /** The last dip, or the stock there should be when nobody has measured it yet. */
   closing: number; measured: boolean; dipMm?: number;
   /** Gain above zero, loss below it. Null until a tank is measured. */
@@ -31,11 +34,11 @@ export function stockRows(db: Row, site: string, { from, to, shiftIds }: DateRan
     const readings = meters.filter((r) => r.tank === tank.id), deliveries = receipts.filter((r) => r.tank === tank.id);
     if (!own.length || (tank.status === 'Inactive' && !readings.length && !deliveries.length)) return [];
     const parts = own.map((s) => {
-      const opening = Number(s.stockOpening[tank.id]), received = sum(deliveries.filter((r) => r.shift === s.id), (r) => r.qty), sold = sum(readings.filter((r) => r.shift === s.id), liters);
+      const opening = Number(s.stockOpening[tank.id]), received = sum(deliveries.filter((r) => r.shift === s.id), (r) => r.qty), sold = sum(readings.filter((r) => r.shift === s.id), pumped), net = sum(readings.filter((r) => r.shift === s.id), liters);
       const expected = opening + received - sold, dip: number | undefined = s.dips?.[tank.id];
-      return { expected, received, sold, dip, dipMm: s.dipsMm?.[tank.id] as number | undefined };
+      return { expected, received, sold, net, dip, dipMm: s.dipsMm?.[tank.id] as number | undefined };
     });
-    const last = parts[parts.length - 1], dipped = parts.filter((p) => p.dip != null), soldDipped = sum(dipped, (p) => p.sold);
+    const last = parts[parts.length - 1], dipped = parts.filter((p) => p.dip != null), soldDipped = sum(dipped, (p) => p.net);
     const variance = dipped.length ? litres(sum(dipped, (p) => p.dip! - p.expected)) : null;
     return [{
       id: tank.id, name: tank.name, site: tank.site, product: tank.product, productName: db.products.find((p: Row) => p.id === tank.product)?.name || '—', capacity: tank.capacity,
@@ -101,6 +104,7 @@ export function dailyReport(db: Row, site: string, date: string, shiftId?: strin
     totals: { opening: litres(sum(stock, (t) => t.opening)), received: litres(sum(stock, (t) => t.received)), sold: litres(sum(stock, (t) => t.sold)), closing: litres(sum(stock, (t) => t.closing)), variance: measured.length ? litres(sum(measured, (t) => t.variance!)) : null },
     fuelSales: sum(stock.flatMap((t) => t.meters), (m) => m.amount),
     expenseRows: transactions.filter((t) => t.type === 'Expense').map((t) => ({ ...t, accountName: accountName(t.account) }) as Row),
+    payment: salesByPayment(db, range.shiftIds),
     money: moneyFlow(db, site, range),
   };
 }

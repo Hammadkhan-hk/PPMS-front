@@ -1,5 +1,14 @@
 # PPMS change history
 
+## 2026-12-26 — Expenses and sales breakdown after a shift closes, testing litres and tank stock
+Needs the database migration `20261226153635_testing_leaves_the_tank.sql`, applied before the app goes live.
+- The closed shift's report has cards for expenses and net cash after expenses. The daily report and its PDF show net cash after expenses at the top. It is the same figure as on Cash and Credit Sales.
+- A site without a cash or bank account cannot save expenses. The alerts (bell) now say so: Admins and the Super Admin get a button to Accounts, and the Site Manager is told to ask the admin, in the expense form too.
+- Testing litres never go back into the tank. They are still not a sale, but they now leave the tank's stock, so gain or loss no longer counts them as fuel still in the tank. The stock column is called "Sold and testing". Closed days show the new gain or loss too; their dips and opening stock stay.
+- The shift report, the daily report and its PDF show how the fuel was paid for: cash, QR and card, credit, own use and testing, and net cash after expenses. Before, the saved breakdown was only on Cash and Credit Sales, which a Site Manager can open only during an open shift.
+- The lines add up to the fuel through the meters. Testing entered on the readings is then taken off, which gives the fuel sales total.
+- The reports say when a shift was closed without a saved breakdown, and that fuel cash is in Cash and bank only after a Fuel Collection.
+
 ## 2026-12-26 — Price when a shift opens, and deleting a shift
 Needs the database migration `20261225234807_shift_price_and_delete.sql`, applied before the app goes live.
 - Opening a shift asks whether the price changed. "No" keeps the old price. "Yes" takes a new price per fuel, for that site and the whole shift, and adds it to price history.
@@ -26,7 +35,7 @@ No database change.
 Needs the same database migration as the entry below (`20261224223001_site_prices.sql`), which now also sends each shift's opening stock to the app.
 - New Daily Report page for every role: one day at one site, or one shift of it, with stock, gain or loss, nozzle readings, sales, expenses, and cash and bank. "Download PDF" makes the same sheet as an A4 file in the browser.
 - Dashboard: a Tank stock panel for the chosen dates, with opening and closing balance and money in and out.
-- Testing litres go back into the tank, so they are not sold and do not count as gain.
+- Testing litres go back into the tank, so they are not sold and do not count as gain. (Changed 2026-12-26.)
 - New packages: jspdf and jspdf-autotable. They load only when a PDF is made.
 
 ## 2026-12-24 — Site Manager and prices per site

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable, { type CellInput, type RowInput } from 'jspdf-autotable';
 import { money, number, type Row } from './api/model';
+import { paymentLines } from './api/operations';
 import type { DailyReport } from './api/stockReport';
 import { formatDate, formatTime } from './utils';
 
@@ -62,10 +63,10 @@ export async function buildDailyReport(report: DailyReport) {
   let y = Math.max(factLine, 40 + siteLines.length * 5.6) + 3;
 
   // Main figures
-  const figures: [string, string][] = [['Sales', money(report.total)], ['Expenses', money(report.expenses)], ['Sales less expenses', money(report.total - report.expenses)], ['Fuel sold', number(report.volume) + ' L']];
+  const figures: [string, string][] = [['Sales', money(report.total)], ['Expenses', money(report.expenses)], ['Sales less expenses', money(report.total - report.expenses)], ['Net cash after expenses', money(report.payment.cash.amount - report.expenses)], ['Fuel sold', number(report.volume) + ' L']];
   doc.setFillColor(tint).roundedRect(edge, y, width, 17, 1.6, 1.6, 'F');
   figures.forEach(([label, value], i) => {
-    const x = edge + 4 + i * (width / 4), room = width / 4 - 6;
+    const x = edge + 4 + i * (width / figures.length), room = width / figures.length - 6;
     write(label, x, y + 6, 8, muted);
     let size = 11.5;
     while (size > 6 && doc.setFont(font, 'bold').setFontSize(size).getTextWidth(value) > room) size -= 0.5;
@@ -92,7 +93,7 @@ export async function buildDailyReport(report: DailyReport) {
   const { stock, totals } = report;
   section('Tank stock in litres');
   table({
-    head: [['Tank', 'Product', right('Opening'), right('Received'), right('Sold'), right('Closing'), right('Gain or loss'), right('% of sales')]],
+    head: [['Tank', 'Product', right('Opening'), right('Received'), right('Sold and testing'), right('Closing'), right('Gain or loss'), right('% of sales')]],
     body: stock.map((t): RowInput => [{ content: t.name, styles: { fontStyle: 'bold' } }, t.productName, right(number(t.opening)), right(number(t.received)), right(number(t.sold)), right(number(t.closing) + (t.measured ? '' : ' *')),
       right(signed(t.variance), { textColor: tone(t.variance), fontStyle: 'bold' }), right(t.percent == null ? '—' : (t.percent > 0 ? '+' : '') + t.percent.toFixed(2) + '%')]),
     foot: stock.length > 1 ? [['All tanks', '', right(number(totals.opening)), right(number(totals.received)), right(number(totals.sold)), right(number(totals.closing)), right(signed(totals.variance), { textColor: tone(totals.variance) }), '']] : undefined,
@@ -127,12 +128,31 @@ export async function buildDailyReport(report: DailyReport) {
     foot: report.expenseRows.length > 1 ? [['Total expenses', '', '', right(money(report.expenses))]] : undefined,
   });
 
+  const { payment } = report;
+  if (payment.metered.litres > 0) {
+    const paid = paymentLines(payment);
+    section('How fuel was paid for', lines(paid.length + 2));
+    table({
+      head: [['Paid by', right('Litres'), right('Amount')]],
+      body: [...paid, { label: 'Less: expenses', litres: null, amount: report.expenses, sum: false }].map((line): RowInput => {
+        const style = line.sum ? { fontStyle: 'bold', fillColor: tint } : {};
+        return [{ content: line.label, styles: style as object }, right(line.litres == null ? '' : number(line.litres), style), right(money(line.amount), style)];
+      }),
+      foot: [['Net cash after expenses', '', right(money(payment.cash.amount - report.expenses))]],
+    });
+    if (payment.unsaved) {
+      write('No sales breakdown was saved, so this fuel counts as cash.', edge, y - 5, 8, muted);
+      y += 2;
+    }
+  }
+
   const flow = report.money;
   section('Cash and bank', lines(6));
   table({
     body: [['Opening balance', right(money(flow.opening))], ['Money in', right(money(flow.moneyIn), { textColor: gain })], ['Money out', right(money(flow.moneyOut), { textColor: loss })],
       [{ content: 'Closing balance', styles: { fontStyle: 'bold', fillColor: tint } }, right(money(flow.closing), { fontStyle: 'bold', fillColor: tint })], ['Held in cash', right(money(flow.cash))], ['Held in bank', right(money(flow.bank))]],
   });
+  if (payment.cash.amount > 0) write('Cash from fuel is counted here once a Fuel Collection is recorded.', edge, y - 5, 8, muted);
 
   const pages = doc.getNumberOfPages(), made = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' });
   for (let i = 1; i <= pages; i++) {

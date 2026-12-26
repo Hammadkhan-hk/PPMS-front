@@ -5,6 +5,8 @@ const shown = (n: number, most: number) => (n || 0).toLocaleString('en-PK', { mi
 export const money = (n: number) => 'Rs ' + shown(n, 7);
 export const number = (n: number) => shown(n, 3);
 export const liters = (r: Row) => r.closing - r.opening - r.testing;
+/** Everything that left the tank. Testing is not sold, but it never goes back into the tank. */
+export const pumped = (r: Row) => r.closing - r.opening;
 export const revenue = (r: Row) => liters(r) * r.rate;
 
 /** Each product keeps its colour on every chart. Lubricants and non-fuel have their own. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Droplets, Receipt, Trash2 } from 'lucide-react';
+import { CalendarClock, Droplets, Receipt, Trash2, Wallet } from 'lucide-react';
 import { loadHistory } from '@/lib/api/backend';
 import { balance, money, number, type Row } from '@/lib/api/model';
 import { closedLate, priceText, shiftDue, tankLevels } from '@/lib/api/operations';
@@ -73,10 +73,11 @@ export function LedgerDialog({ db, row, onClose }: { db: Row; row: Row; onClose:
   );
 }
 
-/** Unpaid rent, tanks that need fuel, for managers and Admins shifts that should have closed and, for an Admin, requests to delete a shift, at the sites on screen. */
+/** Sites with no account to pay from, unpaid rent, tanks that need fuel, for managers and Admins shifts that should have closed and, for an Admin, requests to delete a shift, at the sites on screen. */
 export function siteAlerts(db: Row, site: string, account: Row) {
   const here = (r: Row) => site === 'All Sites' || r.site === site;
   return {
+    noAccount: db.settings.filter((s: Row) => here(s) && s.status !== 'Inactive' && !db.accounts.some((a: Row) => a.site === s.site && a.status !== 'Inactive')) as Row[],
     lateShifts: (isSuperAdmin(account) ? [] : db.shifts.filter((s: Row) => here(s) && s.status === 'Open' && closedLate(db, s))) as Row[],
     deleteRequests: (account.role === 'Portal Admin' ? db.deleteRequests.filter((r: Row) => here(r) && r.status === 'Waiting') : []) as Row[],
     unpaidRent: db.nfr.filter((r: Row) => here(r) && r.status !== 'Void' && r.received < r.amount) as Row[],
@@ -85,11 +86,14 @@ export function siteAlerts(db: Row, site: string, account: Row) {
 }
 
 export function AlertsDialog({ db, site, account, go, onClose }: { db: Row; site: string; account: Row; go: (page: string) => void; onClose: () => void }) {
-  const { unpaidRent, lowTanks, lateShifts, deleteRequests } = siteAlerts(db, site, account);
+  const { noAccount, unpaidRent, lowTanks, lateShifts, deleteRequests } = siteAlerts(db, site, account);
   return (
     <Drawer title="Alerts" closeOnOutsideClick onClose={onClose}>
       <div className="drawer-body">
-        {!unpaidRent.length && !lowTanks.length && !lateShifts.length && !deleteRequests.length && <p>Nothing needs your attention.</p>}
+        {!noAccount.length && !unpaidRent.length && !lowTanks.length && !lateShifts.length && !deleteRequests.length && <p>Nothing needs your attention.</p>}
+        {noAccount.map((s) => <div className="info-box" key={s.site}><Wallet size={20} /><p>{isManager(account)
+          ? `${s.site} has no cash or bank account, so expenses cannot be saved. Ask your admin to add one.`
+          : <>{s.site} has no cash or bank account, so its manager cannot save expenses. Add one. <button className="text-button" onClick={() => go('Accounts')}>Open Accounts</button></>}</p></div>)}
         {lateShifts.map((s) => <div className="info-box" key={s.id}><CalendarClock size={20} /><p>The shift for {formatDate(s.date)} at {s.site} is still open. It should have closed on {formatMoment(shiftDue(db, s))}. <button className="text-button" onClick={() => go('Nozzle & Meter Readings')}>Open meter readings</button></p></div>)}
         {deleteRequests.map((r) => <div className="info-box" key={r.id}><Trash2 size={20} /><p>{r.by || 'The manager'} asks to delete the shift for {formatDate(r.date)} at {r.site}.{r.reason && ` Reason: ${r.reason}`} <button className="text-button" onClick={() => go('Shift History')}>Open Shift History</button></p></div>)}
         {lowTanks.map((tank) => <div className="info-box" key={tank.id}><Droplets size={20} /><p>{tank.name} at {tank.site} is down to {number(tankLevels(db, tank).expected)} L, below 30% of its capacity.</p></div>)}

@@ -105,7 +105,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   }
   const fixed = (label: string, value: string) => <label className="field">{label}<input readOnly value={value} /></label>;
   const siteField = () => manager || expenseShift || fixedSite ? fixed('Site', fixedSite ? row.site : site) : select('Site', 'site', sites, site);
-  const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], 'This site has no active account. Add one under Accounts first.');
+  const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], isManager(account) ? 'This site has no active account. Ask your admin to add one.' : 'This site has no active account. Add one under Accounts first.');
   const customerField = () => select('Customer', 'customer', atSite('customers').map((c) => ({ id: c.id, name: c.name })), row.customer, 'This site has no customers yet.');
   const notes = field('Notes', 'notes', 'text', '', { optional: true });
   const tankOptions = atSite('tanks').map((t) => ({ id: t.id, name: t.name, note: product(t.product).name || 'No fuel' }));

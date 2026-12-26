@@ -7,6 +7,7 @@ import { formatDate, formatTime, today } from '@/lib/utils';
 import { Badge, PageHeading } from '@/components/ui/Display';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { Select } from '@/components/ui/Select';
+import { PaymentLines } from '../PaymentLines';
 import { MoneyStrip, StockTable } from '../StockSummary';
 import type { PageProps } from './shared';
 
@@ -74,6 +75,7 @@ function Sheet({ db, report }: { db: Row; report: DailyReport }) {
         <div><span>Sales</span><strong><RollingFigure text={money(report.total)} /></strong></div>
         <div><span>Expenses</span><strong><RollingFigure text={money(report.expenses)} /></strong></div>
         <div><span>Sales less expenses</span><strong><RollingFigure text={money(report.total - report.expenses)} /></strong><small>Before fuel cost</small></div>
+        <div><span>Net cash after expenses</span><strong><RollingFigure text={money(report.payment.cash.amount - report.expenses)} /></strong><small>Fuel cash less expenses</small></div>
         <div><span>Fuel sold</span><strong><RollingFigure text={number(report.volume)} /> L</strong><small>Without testing</small></div>
       </div>
 
@@ -103,7 +105,9 @@ function Sheet({ db, report }: { db: Row; report: DailyReport }) {
             : <p className="sheet-none">No expenses were recorded.</p>}
         </section>
       </div>
-      <section aria-label="Cash and bank"><h3>Cash and bank</h3><MoneyStrip flow={report.money} /></section>
+      {report.payment.metered.litres > 0 && <section aria-label="How fuel was paid for"><h3>How fuel was paid for</h3><PaymentLines sales={report.payment} expenses={report.expenses} /></section>}
+      <section aria-label="Cash and bank"><h3>Cash and bank</h3><MoneyStrip flow={report.money} />
+        {report.payment.cash.amount > 0 && <p className="sheet-none sheet-after">Cash from fuel is counted here once a Fuel Collection is recorded.</p>}</section>
     </article>
   );
 }

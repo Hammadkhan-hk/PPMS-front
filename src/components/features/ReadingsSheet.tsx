@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { fuelColor, liters, money, number, revenue, type Row } from '@/lib/api/model';
+import { fuelColor, liters, money, number, pumped, revenue, type Row } from '@/lib/api/model';
 import { priceAt, tankLevels } from '@/lib/api/operations';
 import { formatDate, plural, today } from '@/lib/utils';
 import { FormError } from '@/components/ui/Display';
@@ -58,7 +58,7 @@ export function ReadingsSheet({ db, shift, save, onSaved, onClose }: Props) {
   const short = (db.tanks as Row[]).flatMap((t) => {
     const lines = rows.filter((r) => r.n.tank === t.id && r.changed && r.reading);
     if (!lines.length) return [];
-    const left = tankLevels(db, t).expected + total(lines, (r) => (r.last ? liters(r.last) : 0)), sold = total(lines, (r) => liters(r.reading!));
+    const left = tankLevels(db, t).expected + total(lines, (r) => (r.last ? pumped(r.last) : 0)), sold = total(lines, (r) => pumped(r.reading!));
     return sold > left + 1e-6 ? [`${t.name} has ${number(left)} L, but these readings take ${number(sold)} L. Check them, or record the delivery first.`] : [];
   });
   const changed = rows.filter((r) => r.changed), empty = rows.filter((r) => figure(r.text.closing) === null).length;
