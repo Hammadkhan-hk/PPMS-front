@@ -7,6 +7,7 @@ import { FormError } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 import { PastDayNote } from './PastDayNote';
 import { nameOf, total } from './pages/shared';
+import { t } from '@/lib/i18n';
 
 type Draft = Record<string, { closing?: string; testing?: string }>;
 type Props = {
@@ -43,10 +44,10 @@ export function ReadingsSheet({ db, shift, save, onSaved, onClose }: Props) {
     const text = { ...saved, ...draft[n.id] }, closing = figure(text.closing), testing = figure(text.testing) ?? 0;
     const opening: number = last?.opening ?? n.opening, changed = !Object.is(closing, figure(saved.closing)) || testing !== (figure(saved.testing) ?? 0);
     const problem = !changed ? ''
-      : closing === null ? 'Enter the closing meter.'
-      : Number.isNaN(closing) || Number.isNaN(testing) ? 'Use numbers only, with up to 3 decimals.'
-      : closing < opening ? `Below the opening meter by ${number(opening - closing)}. Check the figure.`
-      : testing > closing - opening + 1e-6 ? 'Testing is more than the litres pumped.' : '';
+      : closing === null ? t('Enter the closing meter.')
+      : Number.isNaN(closing) || Number.isNaN(testing) ? t('Use numbers only, with up to 3 decimals.')
+      : closing < opening ? t('Below the opening meter by {0}. Check the figure.', number(opening - closing))
+      : testing > closing - opening + 1e-6 ? t('Testing is more than the litres pumped.') : '';
     const reading: Row | null = closing === null || problem ? null : { opening, closing, testing, product: n.product, rate: last?.rate ?? priceAt(product, shift.site) };
     return { n, product, text, opening, last, changed, problem, reading, before: readings.slice(0, -1) };
   });
@@ -55,11 +56,11 @@ export function ReadingsSheet({ db, shift, save, onSaved, onClose }: Props) {
   const counted = (lines: Line[]) => lines.flatMap((r) => [...r.before, ...(r.reading ? [r.reading] : [])]);
 
   // What is typed for a tank cannot be more than the fuel in it.
-  const short = (db.tanks as Row[]).flatMap((t) => {
-    const lines = rows.filter((r) => r.n.tank === t.id && r.changed && r.reading);
+  const short = (db.tanks as Row[]).flatMap((tank) => {
+    const lines = rows.filter((r) => r.n.tank === tank.id && r.changed && r.reading);
     if (!lines.length) return [];
-    const left = tankLevels(db, t).expected + total(lines, (r) => (r.last ? pumped(r.last) : 0)), sold = total(lines, (r) => pumped(r.reading!));
-    return sold > left + 1e-6 ? [`${t.name} has ${number(left)} L, but these readings take ${number(sold)} L. Check them, or record the delivery first.`] : [];
+    const left = tankLevels(db, tank).expected + total(lines, (r) => (r.last ? pumped(r.last) : 0)), sold = total(lines, (r) => pumped(r.reading!));
+    return sold > left + 1e-6 ? [t('{0} has {1} L, but these readings take {2} L. Check them, or record the delivery first.', tank.name, number(left), number(sold))] : [];
   });
   const changed = rows.filter((r) => r.changed), empty = rows.filter((r) => figure(r.text.closing) === null).length;
   const ready = changed.length > 0 && !short.length && changed.every((r) => r.reading);
@@ -99,9 +100,9 @@ export function ReadingsSheet({ db, shift, save, onSaved, onClose }: Props) {
     setError('');
     try {
       await save('Readings', { site: shift.site, shift: shift.id, readings: changed.map((r) => ({ row: r.n.id, closing: r.reading!.closing, testing: r.reading!.testing })) });
-      onSaved(`${plural(changed.length, 'reading')} saved${shift.date === today() ? '' : ' to ' + formatDate(shift.date)}`);
+      onSaved(shift.date === today() ? t('{0} saved', plural(changed.length, 'reading')) : t('{0} saved to {1}', plural(changed.length, 'reading'), formatDate(shift.date)));
     } catch (problem) {
-      setError((problem as Error).message || 'This could not be saved. Try again.');
+      setError((problem as Error).message || t('This could not be saved. Try again.'));
       setSaving(false);
     }
   }
@@ -115,45 +116,45 @@ export function ReadingsSheet({ db, shift, save, onSaved, onClose }: Props) {
       onClose={(event) => { if (event.target === event.currentTarget && !ref.current?.open) { ref.current?.showModal(); leave(); } }}>
       <form onSubmit={submit} noValidate>
         <header>
-          <div><h2 id="readings-title">Enter all meter readings</h2><p>{shift.site}, shift for {formatDate(shift.date)}</p></div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={leave}><X size={20} /></button>
+          <div><h2 id="readings-title">{t('Enter all meter readings')}</h2><p>{t('{0}, shift for {1}', shift.site, formatDate(shift.date))}</p></div>
+          <button type="button" className="icon-button" aria-label={t('Close')} onClick={leave}><X size={20} /></button>
         </header>
         <div className="readings-body"><div>
           <PastDayNote db={db} shift={shift} />
           {fuels.map(({ id, lines }) => (
             <section key={id} aria-label={lines[0].product.name} style={{ '--fuel': fuelColor(db, id) } as React.CSSProperties}>
-              <div className="readings-fuel"><h3>{lines[0].product.name}</h3><span>{money(priceAt(lines[0].product, shift.site))} per litre</span></div>
+              <div className="readings-fuel"><h3>{lines[0].product.name}</h3><span>{t('{0} per litre', money(priceAt(lines[0].product, shift.site)))}</span></div>
               {lines.map((r) => (
                 <div className="reading-line" key={r.n.id} role="group" aria-label={r.n.name}>
                   <div className="reading-nozzle"><strong>{r.n.name}</strong><small>{nameOf(db.tanks, r.n.tank)}</small></div>
                   <label className="reading-meter">
-                    <span>Opening <b>{typed(r.opening)}</b></span>
-                    <input name="closing" inputMode="decimal" autoComplete="off" placeholder="Closing meter" aria-label={`${r.n.name} closing meter`} aria-invalid={!!r.problem} aria-describedby={r.problem ? 'problem-' + r.n.id : undefined}
+                    <span>{t('Opening')}{' '}<b>{typed(r.opening)}</b></span>
+                    <input name="closing" inputMode="decimal" autoComplete="off" placeholder={t('Closing meter')} aria-label={t('{0} closing meter', r.n.name)} aria-invalid={!!r.problem} aria-describedby={r.problem ? 'problem-' + r.n.id : undefined}
                       value={r.text.closing} onChange={(e) => type(r.n.id, 'closing', e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={move} />
                   </label>
-                  <label className="reading-testing"><span>Testing (L)</span>
-                    <input name="testing" inputMode="decimal" autoComplete="off" aria-label={`${r.n.name} testing litres`} value={r.text.testing} onChange={(e) => type(r.n.id, 'testing', e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={move} />
+                  <label className="reading-testing"><span>{t('Testing (L)')}</span>
+                    <input name="testing" inputMode="decimal" autoComplete="off" aria-label={t('{0} testing litres', r.n.name)} value={r.text.testing} onChange={(e) => type(r.n.id, 'testing', e.target.value)} onFocus={(e) => e.target.select()} onKeyDown={move} />
                   </label>
-                  <dl><div><dt>Net litres</dt><dd>{r.reading ? number(liters(r.reading)) : '—'}</dd></div><div><dt>Sale</dt><dd>{r.reading ? money(revenue(r.reading)) : '—'}</dd></div></dl>
+                  <dl><div><dt>{t('Net litres')}</dt><dd>{r.reading ? number(liters(r.reading)) : '—'}</dd></div><div><dt>{t('Sale')}</dt><dd>{r.reading ? money(revenue(r.reading)) : '—'}</dd></div></dl>
                   {r.problem && <p className="reading-problem" id={'problem-' + r.n.id}>{r.problem}</p>}
-                  {!!r.before.length && <p className="reading-earlier">Before the price change: {number(total(r.before, liters))} L, {money(total(r.before, revenue))}. It is counted in the totals.</p>}
+                  {!!r.before.length && <p className="reading-earlier">{t('Before the price change: {0} L, {1}. It is counted in the totals.', number(total(r.before, liters)), money(total(r.before, revenue)))}</p>}
                 </div>
               ))}
-              <div className="readings-total"><span>{lines[0].product.name} total</span><b>{number(total(counted(lines), liters))} L</b><b>{money(total(counted(lines), revenue))}</b></div>
+              <div className="readings-total"><span>{t('{0} total', lines[0].product.name)}</span><b>{t('{0} L', number(total(counted(lines), liters)))}</b><b>{money(total(counted(lines), revenue))}</b></div>
             </section>
           ))}
         </div></div>
         <footer>
           <div className="readings-messages" aria-live="polite">{short.map((text) => <FormError key={text}>{text}</FormError>)}<FormError>{error}</FormError></div>
-          <dl><div><dt>FM</dt><dd>{number(total(all, liters))} L</dd></div><div><dt>Fuel sales</dt><dd>{money(total(all, revenue))}</dd></div></dl>
-          <p role="status">{wrong ? `${plural(wrong, 'reading')} to check` : empty ? `${plural(empty, 'nozzle')} still empty` : 'Every nozzle has a reading'}</p>
-          <button type="button" className="button" onClick={leave}>{dirty ? 'Discard' : 'Close'}</button>
-          <button type="submit" className="button primary" disabled={saving || !ready}>{saving ? 'Saving…' : changed.length ? `Save ${plural(changed.length, 'reading')}` : 'Save readings'}</button>
+          <dl><div><dt>{t('FM')}</dt><dd>{t('{0} L', number(total(all, liters)))}</dd></div><div><dt>{t('Fuel sales')}</dt><dd>{money(total(all, revenue))}</dd></div></dl>
+          <p role="status">{wrong ? t('{0} to check', plural(wrong, 'reading')) : empty ? t('{0} still empty', plural(empty, 'nozzle')) : t('Every nozzle has a reading')}</p>
+          <button type="button" className="button" onClick={leave}>{dirty ? t('Discard') : t('Close')}</button>
+          <button type="submit" className="button primary" disabled={saving || !ready}>{saving ? t('Saving…') : changed.length ? t('Save {0}', plural(changed.length, 'reading')) : t('Save readings')}</button>
         </footer>
       </form>
       {leaving && <Drawer title="Discard these readings?" variant="dialog" onClose={() => setLeaving(false)}>
-        <div className="drawer-body"><p>What you typed for {plural(changed.length, 'nozzle')} has not been saved and will be lost.</p></div>
-        <div className="drawer-footer"><button type="button" className="button" onClick={() => setLeaving(false)}>Keep editing</button><button type="button" className="button danger-text" onClick={onClose}>Discard readings</button></div>
+        <div className="drawer-body"><p>{t('What you typed for {0} has not been saved and will be lost.', plural(changed.length, 'nozzle'))}</p></div>
+        <div className="drawer-footer"><button type="button" className="button" onClick={() => setLeaving(false)}>{t('Keep editing')}</button><button type="button" className="button danger-text" onClick={onClose}>{t('Discard readings')}</button></div>
       </Drawer>}
     </dialog>
   );

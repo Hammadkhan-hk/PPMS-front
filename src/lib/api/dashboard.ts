@@ -1,4 +1,6 @@
 import { balance, fuelColor, liters, number, outstanding, productColors, revenue, type Row } from './model';
+import { t } from '../i18n';
+import { plural } from '../utils';
 import { fuelSales } from './operations';
 import { businessDate, inReportRange } from './reportRange';
 
@@ -36,14 +38,14 @@ export function dashboardFigures(db: Row, site: string, { from, to, shiftIds }: 
     credit: sum(db.customers.filter(upToEnd), (c) => outstanding(ledger, c)),
     /** Sales by product. The lines always add up to the sales total. */
     salesLines: [
-      ...fuelSales(db, site, meters).map(({ id, name, amount, litres }) => ({ name, amount, quantity: number(litres) + ' L', color: fuelColor(db, id) })),
-      { name: 'Lubricants', amount: lubricants, quantity: packs + (packs === 1 ? ' pack' : ' packs'), color: productColors.lubricants },
-      ...(rent ? [{ name: 'Non-fuel', amount: rent, quantity: 'Rent billed', color: productColors.nonFuel }] : []),
+      ...fuelSales(db, site, meters).map(({ id, name, amount, litres }) => ({ name, amount, quantity: t('{0} L', number(litres)), color: fuelColor(db, id) })),
+      { name: t('Lubricants'), amount: lubricants, quantity: plural(packs, 'pack'), color: productColors.lubricants },
+      ...(rent ? [{ name: t('Non-fuel'), amount: rent, quantity: t('Rent billed'), color: productColors.nonFuel }] : []),
     ],
     mix: [
-      { name: 'Fuel', value: fuel, color: 'var(--chart-one)' },
-      { name: 'Lubricants', value: lubricants, color: productColors.lubricants },
-      { name: 'Non-fuel', value: rent, color: productColors.nonFuel },
+      { name: t('Fuel'), value: fuel, color: 'var(--chart-one)' },
+      { name: t('Lubricants'), value: lubricants, color: productColors.lubricants },
+      { name: t('Non-fuel'), value: rent, color: productColors.nonFuel },
     ],
   };
 }

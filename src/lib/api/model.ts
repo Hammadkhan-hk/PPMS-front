@@ -1,7 +1,9 @@
+import { signed } from '../i18n';
+
 export type Row = Record<string, any>;
 
 // Amounts are kept exactly as entered and shown in full, so a list always adds up to its total.
-const shown = (n: number, most: number) => (n || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: most });
+const shown = (n: number, most: number) => signed((n || 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: most }));
 export const money = (n: number) => 'Rs ' + shown(n, 7);
 export const number = (n: number) => shown(n, 3);
 export const liters = (r: Row) => r.closing - r.opening - r.testing;

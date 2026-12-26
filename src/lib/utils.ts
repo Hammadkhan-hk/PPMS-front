@@ -1,3 +1,12 @@
+import { language, t } from './i18n';
+
+const months = {
+  ur: ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'],
+  sd: ['جنوري', 'فيبروري', 'مارچ', 'اپريل', 'مئي', 'جون', 'جولاءِ', 'آگسٽ', 'سيپٽمبر', 'آڪٽوبر', 'نومبر', 'ڊسمبر'],
+};
+/** Puts the chosen language's month in place of the English one. Not every browser knows Sindhi dates. */
+const inWords = (english: string, month: number) => { const now = language(); return now === 'en' ? english : english.replace(/[A-Za-z]+/, months[now][month]).replace(',', '،'); };
+
 /** Stations run on Pakistan time, whatever the computer's own time zone is. */
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
 
@@ -11,14 +20,17 @@ export function initials(name = '') {
 export function formatDate(date?: string) {
   if (!date) return '—';
   const day = new Date(date.slice(0, 10) + 'T12:00');
-  return Number.isNaN(day.getTime()) ? date : day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return Number.isNaN(day.getTime()) ? date : inWords(day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), day.getMonth());
 }
+
+/** The same without the year, such as '21 Dec'. */
+export const formatDay = (date: string) => { const day = new Date(date + 'T12:00'); return inWords(day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), day.getMonth()); };
 
 /** The time of day at the station, such as '07:05'. */
 export const formatTime = (at?: string) => (at ? new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }) : '—');
 
 /** The day and time at the station, such as '26 Dec 2026, 07:05'. */
-export const formatMoment = (at?: string | Date) => (at ? new Date(at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+export const formatMoment = (at?: string | Date) => (at ? inWords(new Date(at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), Number(new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' }).slice(5, 7)) - 1) : '—');
 
 export function addDays(date: string, days: number) {
   const day = new Date(date + 'T12:00:00Z');
@@ -27,11 +39,11 @@ export function addDays(date: string, days: number) {
 }
 
 export function formatRange(from: string, to: string) {
-  if (!from || !to) return 'No closed shift yet';
+  if (!from || !to) return t('No closed shift yet');
   return from === to ? formatDate(from) : formatDate(from) + ' – ' + formatDate(to);
 }
 
-export const plural = (count: number, word: string) => count + ' ' + word + (count === 1 ? '' : 's');
+export const plural = (count: number, word: string) => t(`{0} ${word}${count === 1 ? '' : 's'}`, count);
 
 /** Text that starts with = + - or @ runs as a formula in Excel, so it is exported as plain text. */
 function csvCell(value: unknown) {

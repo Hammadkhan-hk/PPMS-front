@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
+import { rightToLeft, t } from '@/lib/i18n';
 
 /** `note` is the quieter second part of a choice, such as a tank's fuel. */
 export type SelectOption = { id: string; name: string; note?: string; disabled?: boolean };
@@ -69,7 +70,7 @@ export function Select({ options, value, defaultValue = '', onChange, name, requ
       const height = Math.min(wanted, up ? above : below);
       menu.style.maxHeight = height + 'px';
       menu.style.top = (up ? box.top - gap - height : box.bottom + gap) + 'px';
-      menu.style.left = Math.max(edge, Math.min(box.left, innerWidth - edge - menu.offsetWidth)) + 'px';
+      menu.style.left = Math.max(edge, Math.min(rightToLeft() ? box.right - menu.offsetWidth : box.left, innerWidth - edge - menu.offsetWidth)) + 'px';
       menu.dataset.side = up ? 'up' : 'down';
     };
     place();
@@ -116,24 +117,24 @@ export function Select({ options, value, defaultValue = '', onChange, name, requ
 
   return (
     <div className="select" ref={wrap} data-open={open || undefined}>
-      <button ref={trigger} type="button" className="select-button" role="combobox" aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+      <button ref={trigger} type="button" className="select-button" role="combobox" aria-label={ariaLabel && t(ariaLabel)} aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? id : undefined} aria-activedescendant={open && items.length ? `${id}-${active}` : undefined} aria-required={required || undefined}
         onClick={() => (open ? close() : show())} onKeyDown={onKeyDown}>
         {Icon && <Icon size={16} aria-hidden="true" />}
         {items[chosen]
-          ? <span className="select-text">{items[chosen].name}{items[chosen].note && <small>{items[chosen].note}</small>}</span>
-          : <span className="select-text select-placeholder">{placeholder}</span>}
+          ? <span className="select-text" dir="auto">{items[chosen].name}{items[chosen].note && <small>{items[chosen].note}</small>}</span>
+          : <span className="select-text select-placeholder">{t(placeholder)}</span>}
         <ChevronDown className="select-arrow" size={17} aria-hidden="true" />
       </button>
       {/* When the form finds this empty, the browser puts its message here. A key press then goes back to the button. */}
       <select tabIndex={-1} aria-hidden="true" name={name} required={required} value={chosen >= 0 ? current : ''}
         onChange={(event) => pick(items.findIndex((item) => item.id === event.target.value))}
         onKeyDown={(event) => { trigger.current?.focus(); onKeyDown(event); }}>
-        {chosen < 0 && <option value="" disabled>{placeholder}</option>}
+        {chosen < 0 && <option value="" disabled>{t(placeholder)}</option>}
         {items.map((item) => <option key={item.id} value={item.id} disabled={item.disabled}>{plain(item)}</option>)}
       </select>
       {open && (
-        <ul ref={list} id={id} popover="manual" role="listbox" aria-label={ariaLabel || 'Choices'} className="select-list"
+        <ul ref={list} id={id} popover="manual" role="listbox" aria-label={t(ariaLabel || 'Choices')} className="select-list"
           onMouseDown={(event) => event.preventDefault()} onClick={(event) => event.preventDefault()}>
           {items.map((item, i) => (
             <li key={item.id} id={`${id}-${i}`} role="option" aria-selected={i === chosen} aria-disabled={item.disabled || undefined} className={i === active ? 'active' : ''}
@@ -142,7 +143,7 @@ export function Select({ options, value, defaultValue = '', onChange, name, requ
               {i === chosen && <Check size={17} aria-hidden="true" />}
             </li>
           ))}
-          {!items.length && <li className="select-none">Nothing to choose from yet.</li>}
+          {!items.length && <li className="select-none">{t('Nothing to choose from yet.')}</li>}
         </ul>
       )}
     </div>

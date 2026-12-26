@@ -1,4 +1,5 @@
 import { Component, createRef } from 'react';
+import { rightToLeft } from '@/lib/i18n';
 
 type Props = {
   /** Names what is shown. The movement plays when this changes, not when only the figures do. */
@@ -36,7 +37,7 @@ export class Swap extends Component<Props> {
     if (!was) return;
     const { order = [], view } = this.props;
     const outer = this.outer.current!, inner = this.inner.current!;
-    const way = Math.sign(order.indexOf(view) - order.indexOf(before.view));
+    const way = Math.sign(order.indexOf(view) - order.indexOf(before.view)) * (rightToLeft() ? -1 : 1);
     const aside = (by: number) => (way ? `translateX(${by * way}px)` : `translateY(${Math.abs(by) / 3}px)`);
     const height = outer.offsetHeight;
     outer.classList.add('swapping');

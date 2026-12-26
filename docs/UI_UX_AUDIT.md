@@ -28,5 +28,8 @@ src/typography.css is the single source of truth and loads after structural/them
 
 Root uses 100% so browser default font preferences are respected. Body line height 1.5. Existing Open Sans/Segoe UI stack and light/dark palette remain. No independent page typography sizes permitted. New table/control variants inherit their role token. Chart text references tokens instead of raw pixel values. Headers and toolbars wrap; table scrolling remains available.
 
+## Urdu and Sindhi
+`src/rtl.css` adds the Naskh font and raises the body, label and secondary tokens to 17, 16 and 15px, because Naskh letters look smaller. Write start and end in CSS (`margin-inline-start`, `inset-inline-end`, `text-align: start`), never left and right, and use `var(--way)` for movement to the side.
+
 ## Verification and remaining limits
 Production build and static typography checks validate token use and absence of legacy fixed-size declarations. Existing date/calculation code is untouched. Live visual, 200% zoom, focus order and all-screen responsive checks are not verified in this pass; browser access was previously blocked by approval usage limits. This is a source audit, not a claim of full accessibility conformance. Further UX work (drawer focus trapping, full keyboard audit, complete control target sizes) should be separately inspected before claiming compliance.

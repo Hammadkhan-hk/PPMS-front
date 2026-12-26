@@ -10,4 +10,6 @@ Records live in Supabase. Read docs/database/DESIGN.md before changing saving, r
 - The Supabase secret key is used only inside `supabase/functions`. Never put it in the app, the repository or a NEXT_PUBLIC variable.
 - Never save a real password, or its hash, in a file.
 
+Languages: every text a person can see goes through `t('English text')` from `src/lib/i18n`, with its Urdu in `ur.ts` and Sindhi in `sd.ts`. Database messages need theirs too, with {0} where the value goes. Labels given to shared parts (DataTable headers, PageHeading, Drawer, Tabs, Badge, Select) are translated inside them. Stored values and exports stay English. `npm test` fails on a missing translation. Use start and end in CSS, never left and right.
+
 Typography: read docs/UI_UX_AUDIT.md and src/typography.css for all UI changes. Use the global semantic type tokens; do not add raw font-size rules to style.css or per-screen components. Body/table/input 16px, labels/controls 14px, metadata 13px at default settings. Maintain browser font scaling and reflow. UI UX Pro Max guidance was applied; source/provenance is recorded in the audit.

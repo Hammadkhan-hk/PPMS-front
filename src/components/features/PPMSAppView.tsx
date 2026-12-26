@@ -20,12 +20,14 @@ import { Receiving } from './Receiving';
 import { RecordDialog, type FormDialog } from './RecordDialog';
 import { ShiftSales } from './ShiftSales';
 import { Tanks } from './Tanks';
-import { ChangeHistoryPage, OrganizationsPage, ProfilePage, SitesPage, UsersPage } from './pages/AdminPages';
+import { ChangeHistoryPage, OrganizationsPage, SitesPage, UsersPage } from './pages/AdminPages';
+import { LanguageChoice, SettingsPage } from './pages/SettingsPage';
 import { DailyReportPage } from './pages/DailyReportPage';
 import { DashboardPage, lastDay } from './pages/DashboardPage';
 import { AccountsPage, CustomersPage, FacilitiesPage, LubricantSalesPage, ProductsPage, RentPage } from './pages/FinancePages';
 import { MeterReadingsPage, ShiftHistoryPage, StockPage, TransactionsPage } from './pages/OperationsPages';
 import { allDates, type Filters, type PageProps } from './pages/shared';
+import { t, type Language } from '@/lib/i18n';
 
 const allSites = 'All Sites';
 
@@ -50,7 +52,7 @@ const shiftPages = ['Nozzle & Meter Readings', 'Cash and Credit Sales', 'Stock R
 const freshFilters = (): Filters => ({ search: '', status: 'All statuses', period: allDates, ...presetRange('Last 7 days', today(), '', '') });
 
 export default function PPMSAppView() {
-  const { workspace: full, status, stale, start, refresh, enter, enterFirstTime, leave, openOrganization, save, changePassword, theme, setTheme } = usePPMSViewModel();
+  const { workspace: full, status, stale, start, refresh, enter, enterFirstTime, leave, openOrganization, save, changePassword, theme, appearance, setAppearance, language, ready, setLanguage } = usePPMSViewModel();
   /** The private part of a welcome email's link, kept out of the address bar once read. */
   const [welcome, setWelcome] = useState(() => window.location.hash.match(/^#welcome=(.+)/)?.[1]);
   const [page, setPage] = useState('Dashboard');
@@ -77,7 +79,7 @@ export default function PPMSAppView() {
 
   const dark = theme === 'dark';
   const themeSwitch = (
-    <button className="theme-toggle" onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun size={17} /> : <Moon size={17} />}<span>{dark ? 'Light mode' : 'Dark mode'}</span></button>
+    <button className="theme-toggle" onClick={() => setAppearance(dark ? 'light' : 'dark')}>{dark ? <Sun size={17} /> : <Moon size={17} />}<span>{dark ? t('Light mode') : t('Dark mode')}</span></button>
   );
 
   function go(next: string) {
@@ -93,13 +95,22 @@ export default function PPMSAppView() {
     go('Dashboard');
   }
 
-  if (status === 'loading') return <main className="start-screen" aria-busy="true"><p role="status">Loading your records…</p></main>;
+  async function chooseLanguage(next: Language) {
+    try {
+      await setLanguage(next);
+    } catch {
+      notify('That language could not be loaded. Check your internet connection and try again.');
+    }
+  }
+
+  if (!ready) return <main className="start-screen" aria-busy="true" />;
+  if (status === 'loading') return <main className="start-screen" aria-busy="true"><p role="status">{t('Loading your records…')}</p></main>;
   if (status === 'unreachable') {
-    return <main className="start-screen"><h1>PPMS could not be reached</h1><p>Check your internet connection, then try again.</p><button className="button primary" onClick={start}>Try again</button></main>;
+    return <main className="start-screen"><h1>{t('PPMS could not be reached')}</h1><p>{t('Check your internet connection, then try again.')}</p><button className="button primary" onClick={start}>{t('Try again')}</button></main>;
   }
   const account: Row | undefined = full?.users.find((u: Row) => u.id === full.userId);
   if (welcome || !full || !account) {
-    return <LoginScreen key={welcome} theme={theme} themeSwitch={themeSwitch} onCancel={() => setWelcome(undefined)}
+    return <LoginScreen key={welcome} theme={theme} themeSwitch={themeSwitch} languageSwitch={<LanguageChoice compact value={language} onChange={chooseLanguage} />} onCancel={() => setWelcome(undefined)}
       onSignIn={async (email, password) => { await enter(email, password); startFresh(); }}
       onChoosePassword={welcome ? async (password) => { await enterFirstTime(welcome, password); setWelcome(undefined); startFresh(); } : undefined} />;
   }
@@ -118,7 +129,7 @@ export default function PPMSAppView() {
 
   function notify(text: string, time = 4200) {
     clearTimeout(toastTimer.current);
-    setToast(text);
+    setToast(t(text));
     toastTimer.current = setTimeout(() => setToast(''), time);
   }
   async function switchOrganization(id: string) {
@@ -127,33 +138,33 @@ export default function PPMSAppView() {
       setChosenSite(allSites);
       go('Dashboard');
     } catch {
-      notify('That organization could not be opened. Try again.');
+      notify(t('That organization could not be opened. Try again.'));
     }
   }
   async function sendWelcome(id: string, added = '') {
-    notify(added + 'Sending the welcome email…', 60000);
+    notify(added + t('Sending the welcome email…'), 60000);
     try {
       await saveEntry('Welcome email', { row: id });
-      notify(added + 'Welcome email sent');
+      notify(added + t('Welcome email sent'));
     } catch (problem) {
-      notify(added + (problem as Error).message, 15000);
+      notify(added + t((problem as Error).message), 15000);
     }
   }
   function formSaved(kind: string, id: string, isNew: boolean, day?: string) {
     if (kind === 'Organization' && isNew) void switchOrganization(id);
     setDialog(null);
-    if (kind === 'User' && isNew) return void sendWelcome(id, 'User added. ');
-    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? `${formatDate(day)} is closed. Next, open the shift for ${formatDate(addDays(day, 1))}.` : `Saved to ${formatDate(day)}`) : 'Saved'), day ? 7000 : undefined);
+    if (kind === 'User' && isNew) return void sendWelcome(id, t('User added.') + ' ');
+    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? t('{0} is closed. Next, open the shift for {1}.', formatDate(day), formatDate(addDays(day, 1))) : t('Saved to {0}', formatDate(day))) : t('Saved')), day ? 7000 : undefined);
   }
   function exportRows(name: string, rows: Row[]) {
-    if (!rows.length) return notify('There is nothing to export');
+    if (!rows.length) return notify(t('There is nothing to export'));
     const url = URL.createObjectURL(new Blob(['\ufeff' + toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = `ppms-${name}-${today()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    notify('Export downloaded');
+    notify(t('Export downloaded'));
   }
 
   const range = filters.period === allDates ? { from: '', to: '' } : presetRange(filters.period, today(), filters.from, filters.to);
@@ -170,7 +181,7 @@ export default function PPMSAppView() {
   function screen() {
     if (!canOpen(user, page)) return <PageHeading title={page} note="Your account cannot open this page." />;
     if (needsShift(user, page) && !shift) {
-      return <><PageHeading title={page} /><section className="panel"><div className="panel-head"><p>Open a shift to use this page.</p><button className="button primary" onClick={() => props.open('Open shift')}>Open shift</button></div></section></>;
+      return <><PageHeading title={page} /><section className="panel"><div className="panel-head"><p>{t('Open a shift to use this page.')}</p><button className="button primary" onClick={() => props.open('Open shift')}>{t('Open shift')}</button></div></section></>;
     }
     if (receiptPages.includes(page)) return <Receiving key={page + site} kind={page} {...siteTools} />;
     switch (page) {
@@ -192,7 +203,7 @@ export default function PPMSAppView() {
       case 'User Management': return <UsersPage page={props} />;
       case 'Site Settings': return <SitesPage page={props} />;
       case 'Change History': return <ChangeHistoryPage page={props} />;
-      case 'My Profile': return <ProfilePage page={props} />;
+      case 'Settings': return <SettingsPage page={props} language={language} setLanguage={chooseLanguage} appearance={appearance} setAppearance={setAppearance} />;
       default: return null;
     }
   }
@@ -203,20 +214,20 @@ export default function PPMSAppView() {
   return (
     <div className="app">
       <aside className={'sidebar ' + (menuOpen ? 'show' : '')}>
-        <button className="brand" aria-label="Go to the dashboard" onClick={() => go('Dashboard')}><BrandLogo /></button>
-        <nav aria-label="Main">
+        <button className="brand" aria-label={t('Go to the dashboard')} onClick={() => go('Dashboard')}><BrandLogo /></button>
+        <nav aria-label={t('Main')}>
           {groups.map(([group, items]) => (
             <div className="nav-group" key={group}>
-              <div className="nav-label">{group}</div>
+              <div className="nav-label">{t(group)}</div>
               {items.map(([name, Icon]) => (
-                <button key={name} className={'nav-item ' + (page === name ? 'active' : '')} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}><Icon size={17} /><span>{name}</span></button>
+                <button key={name} className={'nav-item ' + (page === name ? 'active' : '')} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}><Icon size={17} /><span>{t(name)}</span></button>
               ))}
             </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="profile" onClick={() => go('My Profile')}><span className="avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><small>{roleName(user.role)}</small></div></button>
-          <button className="nav-item menu-signout" onClick={() => { setMenuOpen(false); setDialog({ type: 'logout' }); }}><LogOut size={17} /><span>Log out</span></button>
+          <button className="profile" aria-current={page === 'Settings' ? 'page' : undefined} title={t('Settings')} onClick={() => go('Settings')}><span className="avatar">{initials(user.name)}</span><div><strong>{user.name}</strong><small>{t(roleName(user.role))}</small></div><Settings size={18} aria-hidden="true" /></button>
+          <button className="nav-item menu-signout" onClick={() => { setMenuOpen(false); setDialog({ type: 'logout' }); }}><LogOut size={17} /><span>{t('Log out')}</span></button>
         </div>
       </aside>
       {menuOpen && <div className="mobile-shade" onClick={() => setMenuOpen(false)} />}
@@ -224,28 +235,28 @@ export default function PPMSAppView() {
       <div className="main">
         <header className="topbar">
           <div className="breadcrumb">
-            <button className="icon-button mobile-menu" aria-label="Open menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
-            <strong>{page}</strong>
+            <button className="icon-button mobile-menu" aria-label={t('Open menu')} onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
+            <strong>{t(page)}</strong>
           </div>
           <div className="topbar-right">
             {themeSwitch}
             <div className="site-select">
               {superAdmin && <Select aria-label="Organization" icon={Building2} value={organizationId || ''} onChange={switchOrganization} options={activeOrganizations.map((o) => ({ id: o.id, name: o.name }))} />}
-              {manager ? <strong><MapPin size={16} aria-hidden="true" />{site}</strong> : <Select aria-label="Site" icon={MapPin} value={site} onChange={setChosenSite} options={[{ id: allSites, name: 'All sites' }, ...sites]} />}
+              {manager ? <strong><MapPin size={16} aria-hidden="true" />{site}</strong> : <Select aria-label="Site" icon={MapPin} value={site} onChange={setChosenSite} options={[{ id: allSites, name: t('All sites') }, ...sites]} />}
             </div>
             <span className="topbar-divider" />
-            <button className="notification-button" aria-label={hasAlerts ? 'Alerts, new' : 'Alerts'} title="Alerts" onClick={() => setDialog({ type: 'alerts' })}><Bell size={18} />{hasAlerts && <i />}</button>
+            <button className="notification-button" aria-label={hasAlerts ? t('Alerts, new') : t('Alerts')} title={t('Alerts')} onClick={() => setDialog({ type: 'alerts' })}><Bell size={18} />{hasAlerts && <i />}</button>
           </div>
         </header>
         <PageContent page={page} site={organizationId + site}>
-          {stale && <p className="info-box" role="status">These figures may be out of date, because PPMS could not be reached. <button className="text-button" onClick={() => refresh().catch(() => {})}>Refresh</button></p>}
-          <div className="print-identity"><BrandLogo />Petrol Pump Management System</div>
+          {stale && <p className="info-box" role="status">{t('These figures may be out of date, because PPMS could not be reached.')}{' '}<button className="text-button" onClick={() => refresh().catch(() => {})}>{t('Refresh')}</button></p>}
+          <div className="print-identity"><BrandLogo />{t('Petrol Pump Management System')}</div>
           {(shiftPages.includes(page) || (manager && page === 'Dashboard')) && (shift ? <PastDayNote db={db} shift={shift} /> : <MissedDayNote db={db} site={shiftSite} />)}
           {screen()}
         </PageContent>
         <footer>
-          <span>Copyright © {today().slice(0, 4)} PPMS. All rights reserved.</span>
-          <strong>Every litre counted. Every rupee clear.</strong>
+          <span>{t('Copyright © {0} PPMS. All rights reserved.', today().slice(0, 4))}</span>
+          <strong>{t('Every litre counted. Every rupee clear.')}</strong>
         </footer>
       </div>
 
@@ -257,7 +268,7 @@ export default function PPMSAppView() {
       {dialog?.type === 'toggle' && <ToggleDialog table={dialog.table} row={dialog.row} onClose={closeDialog} onConfirm={async () => {
         await save('Status', { table: dialog.table, row: dialog.row.id, active: dialog.row.status === 'Inactive' });
         closeDialog();
-        notify(dialog.row.status === 'Inactive' ? 'Enabled' : 'Disabled');
+        notify(dialog.row.status === 'Inactive' ? t('Enabled') : t('Disabled'));
       }} />}
       <div aria-live="polite" className={'toast ' + (toast ? 'visible' : '')}><Check size={17} />{toast}</div>
     </div>
@@ -286,9 +297,9 @@ function ToggleDialog({ table, row, onClose, onConfirm }: { table: string; row: 
     }
   }
   return (
-    <Drawer variant="dialog" title={`${enable ? 'Enable' : 'Disable'} ${row.name}?`} onClose={onClose}>
-      <div className="drawer-body"><p>{effect}</p><FormError>{error}</FormError></div>
-      <div className="drawer-footer"><button className="button" onClick={onClose}>Cancel</button><button className="button primary" disabled={saving} onClick={confirm}>{enable ? 'Enable' : 'Disable'}</button></div>
+    <Drawer variant="dialog" title={t(enable ? 'Enable {0}?' : 'Disable {0}?', row.name)} onClose={onClose}>
+      <div className="drawer-body"><p>{t(effect)}</p><FormError>{error}</FormError></div>
+      <div className="drawer-footer"><button className="button" onClick={onClose}>{t('Cancel')}</button><button className="button primary" disabled={saving} onClick={confirm}>{enable ? t('Enable') : t('Disable')}</button></div>
     </Drawer>
   );
 }

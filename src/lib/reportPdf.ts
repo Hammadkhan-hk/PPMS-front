@@ -1,8 +1,10 @@
 import { jsPDF } from 'jspdf';
 import autoTable, { type CellInput, type RowInput } from 'jspdf-autotable';
 import { money, number, type Row } from './api/model';
+import { inEnglish } from './i18n';
 import { paymentLines } from './api/operations';
 import type { DailyReport } from './api/stockReport';
+import { drawNames, loadNameFont } from './pdfNames';
 import { formatDate, formatTime } from './utils';
 
 // The light theme's colours, since the PDF is a white page.
@@ -33,12 +35,17 @@ const tone = (litres: number | null) => (!litres ? ink : litres > 0 ? gain : los
 const right = (content: string, more: object = {}): CellInput => ({ content, styles: { halign: 'right', ...more } });
 
 export async function buildDailyReport(report: DailyReport) {
-  const [regular, bold, mark] = await Promise.all([fontText('OpenSans-Regular.ttf'), fontText('OpenSans-Semibold.ttf'), logo()]);
+  const [regular, bold, mark] = await Promise.all([fontText('OpenSans-Regular.ttf'), fontText('OpenSans-Semibold.ttf'), logo(), loadNameFont(JSON.stringify(report))]);
+  return inEnglish(() => draw(report, regular, bold, mark));
+}
+
+function draw(report: DailyReport, regular: string, bold: string, mark: string) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   for (const [file, data, style] of [['r.ttf', regular, 'normal'], ['b.ttf', bold, 'bold']]) {
     doc.addFileToVFS(file, data);
     doc.addFont(file, font, style);
   }
+  drawNames(doc);
   doc.setProperties({ title: `Daily report, ${report.site}, ${formatDate(report.date)}`, creator: 'PPMS' });
   const write = (text: string | string[], x: number, y: number, size: number, color = ink, style = 'normal', align: 'left' | 'right' = 'left') => {
     doc.setFont(font, style).setFontSize(size).setTextColor(color).text(text, x, y, { align });

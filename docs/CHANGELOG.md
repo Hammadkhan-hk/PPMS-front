@@ -9,6 +9,15 @@ Needs the database migration `20261226153635_testing_leaves_the_tank.sql`, appli
 - The lines add up to the fuel through the meters. Testing entered on the readings is then taken off, which gives the fuel sales total.
 - The reports say when a shift was closed without a saved breakdown, and that fuel cash is in Cash and bank only after a Fuel Collection.
 
+## 2026-12-26 — Settings page, Urdu and Sindhi
+No database change.
+- Settings replaces My profile for every role, opened from the name at the bottom of the menu: edit profile, change password, language, appearance (light, dark or same as device), privacy policy, terms and conditions, and About PPMS.
+- The whole app reads in English, Urdu or Sindhi, on the sign-in page too: menus, pages, forms, alerts, messages from the database and the browser's own notes on empty fields. Urdu and Sindhi run from right to left in Noto Naskh Arabic (`public/brand/fonts`, open licence), a little larger than English.
+- Names, notes and references stay as typed, figures stay 1 2 3, and amounts stay Rs. The daily report PDF, exports and emails stay in English. Names typed in Urdu or Sindhi now show in the PDF; before, they were left out.
+- The language and the appearance are remembered on the device, not in the account.
+- Translations are in `src/lib/i18n/ur.ts` and `sd.ts`. `tests/languages.mjs`, part of `npm test`, fails when a text or a database message has none.
+- The privacy policy and the terms name a contact once `privacyContact` in `src/config/app.ts` is filled in. Until then it sends people to their administrator.
+
 ## 2026-12-26 — Price when a shift opens, and deleting a shift
 Needs the database migration `20261225234807_shift_price_and_delete.sql`, applied before the app goes live.
 - Opening a shift asks whether the price changed. "No" keeps the old price. "Yes" takes a new price per fuel, for that site and the whole shift, and adds it to price history.

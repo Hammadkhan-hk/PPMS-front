@@ -1,0 +1,79 @@
+/* Urdu and Sindhi: their font, and what a page that runs from right to left still needs.
+   Everywhere else use margin-inline-start, inset-inline-end, text-align: start and so on, never left or right. */
+@font-face {
+  font-family: "PPMS Naskh";
+  src: url("/brand/fonts/NotoNaskhArabic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+600-6FF, U+750-77F, U+870-8FF, U+FB50-FDFF, U+FE70-FEFC
+}
+
+:root,
+.login-page {
+  font-family: "Open Sans", "PPMS Naskh", "Segoe UI", Arial, sans-serif
+}
+
+:root[dir="rtl"] {
+  --way: -1;
+  --start: right;
+  /* Naskh letters look smaller than Open Sans at the same size. */
+  --text-meta: .9375rem;
+  --text-label: 1rem;
+  --text-body: 1.0625rem;
+  line-height: 1.7
+}
+
+:root[dir="rtl"] .login-page {
+  --text-meta: .9375rem;
+  --text-label: 1rem;
+  --text-body: 1.0625rem
+}
+
+/* These letters are joined, so any extra space would break the words. */
+:root[dir="rtl"] * {
+  letter-spacing: 0 !important
+}
+
+:root[dir="rtl"] :is(h1, h2, h3, p, .button, .nav-item, th, td, small, strong, li, dt, dd, label) {
+  line-height: 1.7
+}
+
+:root[dir="rtl"] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right, .lucide-log-out, .lucide-arrow-down-left, .lucide-arrow-up-right) {
+  scale: -1 1
+}
+
+/* Figures, emails and phone numbers are typed from left to right, but stand on the right with the rest. */
+:root[dir="rtl"] input:is([type="number"], [type="email"], [type="tel"], [type="password"], [type="date"], [type="time"], [type="month"], [inputmode="decimal"]) {
+  direction: ltr;
+  text-align: right
+}
+
+/* A long English name is cut at its end, and still stands on the right. */
+:root[dir="rtl"] .select-text {
+  text-align: right
+}
+
+@media(max-width:600px) {
+  :root[dir="rtl"] .site-select .select-button {
+    gap: 5px;
+    padding: 0 8px
+  }
+
+  :root[dir="rtl"] .site-select .select:first-child:not(:last-child) {
+    flex-grow: 1.2
+  }
+}
+
+/* Names may be typed in either script. */
+:root[dir="rtl"] input:is([type="text"], :not([type])) {
+  unicode-bidi: plaintext;
+  text-align: right
+}
+
+@media screen {
+  @supports (animation-timeline: scroll(self inline)) {
+    :root[dir="rtl"] .table-scroll {
+      mask-image: linear-gradient(to left, transparent, #000 var(--more-left), #000 calc(100% - var(--more-right)), transparent)
+    }
+  }
+}

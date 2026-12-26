@@ -4,6 +4,7 @@ import { canUse } from '@/lib/api/permissions';
 import type { FormDialog } from '../RecordDialog';
 import { Badge } from '@/components/ui/Display';
 import { Select } from '@/components/ui/Select';
+import { choices, signed, t } from '@/lib/i18n';
 
 export type Filters = { search: string; status: string; period: string; from: string; to: string };
 
@@ -46,18 +47,18 @@ export function listed({ site, filters }: PageProps, rows: Row[], range?: { from
     if (site !== 'All Sites' && r.site && r.site !== site) return false;
     if (filters.status === 'All statuses' ? r.status === 'Void' : r.status !== filters.status) return false;
     if (range && r.date && ((range.from && r.date < range.from) || (range.to && r.date > range.to))) return false;
-    return !search || Object.values(r).some((value) => typeof value !== 'object' && !isId(String(value)) && String(value).toLowerCase().includes(search));
+    return !search || Object.values(r).some((value) => typeof value !== 'object' && !isId(String(value)) && (String(value).toLowerCase().includes(search) || t(String(value)).toLowerCase().includes(search)));
   });
 }
 
 export function FilterBar({ filters, setFilters, statuses = [], dates = false }: Pick<PageProps, 'filters' | 'setFilters'> & { statuses?: string[]; dates?: boolean }) {
   return (
     <div className="filterbar">
-      <label className="search-box"><Search size={16} /><input aria-label="Search" placeholder="Search" value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} /></label>
+      <label className="search-box"><Search size={16} /><input aria-label={t('Search')} placeholder={t('Search')} value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} /></label>
       <div className="filter-right">
-        {!!statuses.length && <Select aria-label="Status" value={filters.status} onChange={(name) => setFilters({ status: name })} options={['All statuses', ...statuses]} />}
+        {!!statuses.length && <Select aria-label="Status" value={filters.status} onChange={(name) => setFilters({ status: name })} options={choices(['All statuses', ...statuses])} />}
         {dates && <>
-          <Select aria-label="Dates" icon={CalendarDays} value={filters.period} onChange={(period) => setFilters({ period })} options={periods} />
+          <Select aria-label="Dates" icon={CalendarDays} value={filters.period} onChange={(period) => setFilters({ period })} options={choices(periods)} />
           {filters.period === 'Custom range' && <DateInputs filters={filters} setFilters={setFilters} />}
         </>}
       </div>
@@ -67,30 +68,30 @@ export function FilterBar({ filters, setFilters, statuses = [], dates = false }:
 
 export function DateInputs({ filters, setFilters }: Pick<PageProps, 'filters' | 'setFilters'>) {
   return <div className="date-range">
-    <input aria-label="Start date" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilters({ from: e.target.value })} />
-    <span>to</span>
-    <input aria-label="End date" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilters({ to: e.target.value })} />
+    <input aria-label={t('Start date')} type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilters({ from: e.target.value })} />
+    <span>{t('to')}</span>
+    <input aria-label={t('End date')} type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilters({ to: e.target.value })} />
   </div>;
 }
 
 export function ExportButton({ onClick }: { onClick: () => void }) {
-  return <button className="button" onClick={onClick}><Download size={16} />Export</button>;
+  return <button className="button" onClick={onClick}><Download size={16} />{t('Export')}</button>;
 }
 
 /** Shown only to roles that may use the form. */
 export function AddButton({ page, kind, label, row }: { page: PageProps; kind: string; label: string; row?: Row }) {
-  return canUse(page.account, kind) ? <button className="button primary" onClick={() => page.open(kind, row)}><Plus size={17} />{label}</button> : null;
+  return canUse(page.account, kind) ? <button className="button primary" onClick={() => page.open(kind, row)}><Plus size={17} />{t(label)}</button> : null;
 }
 
 /** View, edit and enable/disable buttons for a table row. */
 export function RowActions({ page, row, kind, table, canDisable, children }: { page: PageProps; row: Row; kind: string; table: string; canDisable?: boolean; children?: React.ReactNode }) {
-  const editable = canUse(page.account, kind), inactive = row.status === 'Inactive', name = row.name || 'record';
+  const editable = canUse(page.account, kind), inactive = row.status === 'Inactive', name = row.name || t('record');
   return (
     <div className="row-actions">
       {children}
-      <button title="View" aria-label={'View ' + name} onClick={() => page.view(row)}><Eye size={16} /></button>
-      {editable && <button title="Edit" aria-label={'Edit ' + name} onClick={() => page.open(kind, row)}><Pencil size={15} /></button>}
-      {(canDisable ?? editable) && <button title={inactive ? 'Enable' : 'Disable'} aria-label={(inactive ? 'Enable ' : 'Disable ') + name} onClick={() => page.toggle(table, row)}><Power size={15} /></button>}
+      <button title={t('View')} aria-label={t('View {0}', name)} onClick={() => page.view(row)}><Eye size={16} /></button>
+      {editable && <button title={t('Edit')} aria-label={t('Edit {0}', name)} onClick={() => page.open(kind, row)}><Pencil size={15} /></button>}
+      {(canDisable ?? editable) && <button title={inactive ? t('Enable') : t('Disable')} aria-label={t(inactive ? 'Enable {0}' : 'Disable {0}', name)} onClick={() => page.toggle(table, row)}><Power size={15} /></button>}
     </div>
   );
 }
@@ -103,7 +104,7 @@ export function GainLoss({ litres, banner }: { litres: number; banner?: boolean 
   // Litres have three decimals. Rounding there removes the tiny errors computers make when subtracting.
   const value = Math.round(litres * 1000) / 1000 || 0;
   const tone = value > 0 ? 'gain' : value < 0 ? 'loss' : 'even';
-  if (banner) return <p role="status" className={'dip-result ' + tone}>{value > 0 ? 'Gain of ' : value < 0 ? 'Loss of ' : 'No gain or loss'}{value ? <strong>{number(Math.abs(value))} L</strong> : null}</p>;
-  return <strong className={'gain-loss ' + tone}>{value > 0 && '+'}{number(value)} L</strong>;
+  if (banner) return <p role="status" className={'dip-result ' + tone}>{value > 0 ? t('Gain of') + ' ' : value < 0 ? t('Loss of') + ' ' : t('No gain or loss')}{value ? <strong>{t('{0} L', number(Math.abs(value)))}</strong> : null}</p>;
+  return <strong className={'gain-loss ' + tone}>{t('{0} L', signed((value > 0 ? '+' : '') + number(value)))}</strong>;
 }
 export const status = (row: Row) => <Badge>{row.status || 'Active'}</Badge>;

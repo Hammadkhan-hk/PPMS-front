@@ -3,9 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { changePassword, choosePassword, FormError, loadWorkspace, saveEntry, signIn, supabase } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
+import { useLanguage } from '@/lib/i18n';
 
 const organizationKey = 'ppms-organization';
 const inactive = 'This account or its organization is inactive. Ask your administrator to activate it.';
+
+export type Appearance = 'light' | 'dark' | 'device';
+const themeKey = 'fuelwise-theme', darkDevice = '(prefers-color-scheme: dark)';
+/** The choice on this device. Nothing is stored for 'device', and app/layout.tsx follows the same rule. */
+function savedAppearance(): Appearance {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    return saved === 'light' || saved === 'dark' ? saved : 'device';
+  } catch {
+    return 'device';
+  }
+}
 
 export type Status = 'loading' | 'signed-out' | 'ready' | 'unreachable';
 export type Save = (kind: string, entry: Row) => Promise<string>;
@@ -16,18 +29,26 @@ export function usePPMSViewModel() {
   /** True when the figures on screen may be old because the last refresh failed. */
   const [stale, setStale] = useState(false);
   const latest = useRef(0);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-  );
+  const [appearance, setAppearance] = useState<Appearance>(savedAppearance);
+  const [deviceDark, setDeviceDark] = useState(() => matchMedia(darkDevice).matches);
+  const theme = appearance === 'device' ? (deviceDark ? 'dark' : 'light') : appearance;
+  const { language, ready, setLanguage } = useLanguage();
+
+  useEffect(() => {
+    const device = matchMedia(darkDevice), changed = () => setDeviceDark(device.matches);
+    device.addEventListener('change', changed);
+    return () => device.removeEventListener('change', changed);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#142C30' : '#F5F6EF');
     try {
-      localStorage.setItem('fuelwise-theme', theme);
+      if (appearance === 'device') localStorage.removeItem(themeKey);
+      else localStorage.setItem(themeKey, appearance);
     } catch {}
-  }, [theme]);
+  }, [theme, appearance]);
 
   const clear = useCallback(() => {
     latest.current++;
@@ -136,5 +157,5 @@ export function usePPMSViewModel() {
     return id;
   };
 
-  return { workspace, status, stale, start, refresh, enter, enterFirstTime, leave, openOrganization, save, changePassword, theme, setTheme };
+  return { workspace, status, stale, start, refresh, enter, enterFirstTime, leave, openOrganization, save, changePassword, theme, appearance, setAppearance, language, ready, setLanguage };
 }

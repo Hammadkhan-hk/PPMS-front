@@ -26,6 +26,7 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 | Non-fuel income | Full | Full | Add entries |
 | Dashboard and reports | All organizations | Own organization | Own site |
 | Change history | All organizations | Own organization | None |
+| Settings: own profile and password, language, appearance, privacy policy, terms and conditions | Yes | Yes | Yes |
 
 "Admin" is called Portal Admin on screen and in the code. "Site Manager" was called Operation Manager until 24 December 2026; the database and the code still store the old name (`operation_manager`, 'Operation Manager').
 
@@ -34,7 +35,7 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 - "Full" means add, edit and turn off. Posted entries are voided and stay on record. A deleted shift stays on record too, with everything in it, but counts nowhere.
 - Only a tank with no nozzle and no past records can be deleted. Every other tank, and every nozzle, can be turned off, so old reports stay correct.
 - A new user chooses their own password from a welcome email. Only the Super Admin can send it, and only until the person has signed in.
-- Everyone changes their own password from My profile. The Super Admin can set a password for anyone else. An Admin can do it only for Site Managers in their own organization, and cannot add users or change their name, email, role or site.
+- Everyone changes their own password from Settings. The Super Admin can set a password for anyone else. An Admin can do it only for Site Managers in their own organization, and cannot add users or change their name, email, role or site.
 - An inactive user cannot sign in. Neither can anyone in an inactive organization.
 
 ## How the limits are enforced

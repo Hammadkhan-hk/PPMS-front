@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, Clock, Eye, Fuel, Package, ShieldCheck, ShoppingBag, Users, Wallet } from 'lucide-react';
+import { reasonText } from '@/lib/api/backend';
 import { balance, money, number, outstanding, type Row } from '@/lib/api/model';
 import { priceAt, priceText, siteStock } from '@/lib/api/operations';
 import { canUse } from '@/lib/api/permissions';
@@ -9,6 +10,7 @@ import { PageView } from '@/components/ui/PageContent';
 import { Swap } from '@/components/ui/Swap';
 import { Tabs } from '@/components/ui/Tabs';
 import { AddButton, ExportButton, FilterBar, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
+import { inEnglish, ltr, t } from '@/lib/i18n';
 
 type Range = { from: string; to: string };
 /** Packs at the chosen site, or at all of them. */
@@ -25,19 +27,19 @@ export function ProductsPage({ page }: { page: PageProps }) {
     : products.map((p) => ({ ...p, price: page.site === 'All Sites' ? priceText(p) : priceAt(p, page.site) }));
   return <>
     <PageHeading title="Products & Pricing">
-      <ExportButton onClick={() => page.exportRows(tab === 'Price history' ? 'price-history' : 'products', exported())} />
+      <ExportButton onClick={() => page.exportRows(tab === 'Price history' ? 'price-history' : 'products', inEnglish(exported))} />
       <AddButton page={page} kind="Product" label="Add product" />
     </PageHeading>
     <Tabs names={names} value={tab} onChange={setTab} />
     <section className="panel"><Swap view={tab} order={names}>
       {tab === 'Price history'
         ? <DataTable headers={['Product', 'Site', 'Old price', 'New price', 'Shift', 'Changed on', 'Changed by', 'Reason']} empty="No price changes yet."
-          rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), r.site, money(r.old), money(r.price), r.day ? formatDate(r.day) : '—', r.at, r.by || '—', r.reason] }))} />
+          rows={history.map((r: Row) => ({ key: r.id, cells: [nameOf(db.products, r.product), t(r.site), money(r.old), money(r.price), r.day ? formatDate(r.day) : '—', r.at, r.by || '—', reasonText(r.reason)] }))} />
         : <>
           <FilterBar {...page} statuses={enabled} />
           <DataTable headers={['Product', 'Code', tab === 'Fuel' ? 'Sold by' : 'Pack and stock', 'Price', 'Status', 'Actions']} empty="No products here yet."
-            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? 'Litre' : `${p.pack || 'Pack'} · ${packsAt(page.site, p)} in stock`, <strong key="p">{priceText(p, page.site)}</strong>, status(p),
-              <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p, { site: page.site })}>Change price</button>}</RowActions>] }))} />
+            rows={products.map((p) => ({ key: p.id, cells: [<TwoLines key="n" main={p.name} small={p.brand} />, p.code, tab === 'Fuel' ? t('Litre') : t('{0} · {1} in stock', p.pack || t('Pack'), packsAt(page.site, p)), <strong key="p">{priceText(p, page.site)}</strong>, status(p),
+              <RowActions key="a" page={page} row={p} kind="Product" table="products">{canUse(page.account, 'Price') && <button className="text-button" onClick={() => page.open('Price', p, { site: page.site })}>{t('Change price')}</button>}</RowActions>] }))} />
         </>}
     </Swap></section>
   </>;
@@ -60,8 +62,8 @@ export function LubricantSalesPage({ page, range }: { page: PageProps; range: Ra
     <section className="panel">
       <FilterBar {...page} dates />
       <DataTable headers={['Product', 'Site', 'Date', 'Packs', 'Price', 'Total', 'Paid by', 'Actions']} empty="No lubricant sales match these filters."
-        rows={sales.map((r) => ({ key: r.id, cells: [<TwoLines key="p" main={r.productName || 'Unknown product'} small={[product(r.product).brand, product(r.product).pack].filter(Boolean).join(' · ')} />, r.site, formatDate(r.date), r.qty, money(r.rate), money(r.qty * r.rate), r.method,
-          <div key="a" className="row-actions"><button title="View" aria-label="View sale" onClick={() => page.view(r)}><Eye size={16} /></button></div>] }))} />
+        rows={sales.map((r) => ({ key: r.id, cells: [<TwoLines key="p" main={r.productName || t('Unknown product')} small={[product(r.product).brand, product(r.product).pack].filter(Boolean).join(' · ')} />, r.site, formatDate(r.date), r.qty, money(r.rate), money(r.qty * r.rate), t(r.method),
+          <div key="a" className="row-actions"><button title={t('View')} aria-label={t('View sale')} onClick={() => page.view(r)}><Eye size={16} /></button></div>] }))} />
     </section>
   </>;
 }
@@ -84,7 +86,7 @@ export function FacilitiesPage({ page }: { page: PageProps }) {
     <section className="panel">
       <FilterBar {...page} statuses={['Occupied', 'Vacant', 'Inactive']} />
       <DataTable headers={['Facility', 'Site', 'Tenant', 'Monthly rent', 'Agreement ends', 'Status', 'Actions']} empty="No facilities here yet."
-        rows={facilities.map((f) => ({ key: f.id, cells: [<TwoLines key="n" main={f.name} small={f.type} />, f.site, f.tenant || '—', money(f.rent), formatDate(f.end), status(f), <RowActions key="a" page={page} row={f} kind="Facility" table="facilities" />] }))} />
+        rows={facilities.map((f) => ({ key: f.id, cells: [<TwoLines key="n" main={f.name} small={t(f.type)} />, f.site, f.tenant || '—', money(f.rent), formatDate(f.end), status(f), <RowActions key="a" page={page} row={f} kind="Facility" table="facilities" />] }))} />
     </section>
   </>;
 }
@@ -107,7 +109,7 @@ export function RentPage({ page, range }: { page: PageProps; range: Range }) {
       <DataTable headers={['Facility', 'Site', 'Month', 'Billed', 'Received', 'Owed', 'Status', 'Actions']} empty="No rent billed for these dates."
         rows={bills.map((r) => ({ key: r.id, cells: [<strong key="n">{r.facilityName}</strong>, r.site, r.period, money(r.amount), money(r.received), money(r.amount - r.received),
           <Badge key="s">{r.received >= r.amount ? 'Paid' : r.received ? 'Part paid' : 'Unpaid'}</Badge>,
-          r.received < r.amount ? <button key="b" className="text-button" onClick={() => page.open('Rent payment', db.nfr.find((x: Row) => x.id === r.id))}>Collect rent<ArrowRight size={14} /></button> : '—'] }))} />
+          r.received < r.amount ? <button key="b" className="text-button" onClick={() => page.open('Rent payment', db.nfr.find((x: Row) => x.id === r.id))}>{t('Collect rent')}<ArrowRight size={14} /></button> : '—'] }))} />
     </section>
   </>;
 }
@@ -133,8 +135,8 @@ export function AccountsPage({ page }: { page: PageProps }) {
     <section className="panel">
       <FilterBar {...page} statuses={enabled} />
       <DataTable headers={['Account', 'Type', 'Site', 'Balance', 'Status', 'Actions']} empty="No accounts here yet."
-        rows={accounts.map((a) => ({ key: a.id, cells: [<TwoLines key="n" main={a.name} small={[a.bank, a.number].filter(Boolean).join(' · ')} />, a.type, a.site, <strong key="b">{money(balance(db, a))}</strong>, status(a),
-          <RowActions key="a" page={page} row={a} kind="Account" table="accounts"><button className="text-button" onClick={() => page.ledger(a)}>Ledger</button></RowActions>] }))} />
+        rows={accounts.map((a) => ({ key: a.id, cells: [<TwoLines key="n" main={a.name} small={[a.bank, a.number].filter(Boolean).join(' · ')} />, t(a.type), a.site, <strong key="b">{money(balance(db, a))}</strong>, status(a),
+          <RowActions key="a" page={page} row={a} kind="Account" table="accounts"><button className="text-button" onClick={() => page.ledger(a)}>{t('Ledger')}</button></RowActions>] }))} />
     </section>
   </>;
 }
@@ -159,7 +161,7 @@ export function CustomersPage({ page }: { page: PageProps }) {
     <section className="panel">
       <FilterBar {...page} statuses={enabled} />
       <DataTable headers={['Customer', 'Contact', 'Site', 'Vehicles', 'Credit limit', 'Owes', 'Status', 'Actions']} empty="No customers here yet."
-        rows={customers.map((c) => ({ key: c.id, cells: [<button key="n" className="text-button customer-name" onClick={() => setOpenId(c.id)}>{c.name}</button>, <span key="c">{c.contact}{c.phone && <small className="block muted">{c.phone}</small>}</span>, c.site, c.vehicles?.length || 0, money(c.limit), <strong key="o">{money(outstanding(db, c))}</strong>, status(c), <RowActions key="a" page={page} row={c} kind="Customer" table="customers" />] }))} />
+        rows={customers.map((c) => ({ key: c.id, cells: [<button key="n" className="text-button customer-name" onClick={() => setOpenId(c.id)}>{c.name}</button>, <span key="c">{c.contact}{c.phone && <small className="block muted">{ltr(c.phone)}</small>}</span>, c.site, c.vehicles?.length || 0, money(c.limit), <strong key="o">{money(outstanding(db, c))}</strong>, status(c), <RowActions key="a" page={page} row={c} kind="Customer" table="customers" />] }))} />
     </section>
   </PageView>;
 }
@@ -170,9 +172,9 @@ function CustomerDetail({ page, customer, back }: { page: PageProps; customer: R
   const sales = db.sales.filter((r: Row) => r.customer === customer.id && r.status !== 'Void' && !r.account).map((r: Row) => ({ ...r, type: 'Lubricant sale on credit', reference: nameOf(db.products, r.product), amount: r.qty * r.rate }));
   const entries = [...db.transactions.filter((t: Row) => t.customer === customer.id && t.status !== 'Void'), ...sales].sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return <>
-    <button className="text-button" onClick={back}><ArrowLeft size={16} />Back to customers</button>
-    <PageHeading title={customer.name} note={[customer.contact, customer.phone, customer.site].filter(Boolean).join(' · ')}>
-      <button className="button" disabled={owed <= 0} onClick={() => page.open('Transaction', { customer: customer.id, site: customer.site, type: 'Customer Payment' })}>Receive payment</button>
+    <button className="text-button" onClick={back}><ArrowLeft size={16} />{t('Back to customers')}</button>
+    <PageHeading title={customer.name} note={[customer.contact, ltr(customer.phone), customer.site].filter(Boolean).join(' · ')}>
+      <button className="button" disabled={owed <= 0} onClick={() => page.open('Transaction', { customer: customer.id, site: customer.site, type: 'Customer Payment' })}>{t('Receive payment')}</button>
       <AddButton page={page} kind="Vehicle" label="Add vehicle" row={{ customer: customer.id, site: customer.site }} />
     </PageHeading>
     <Stats items={[
@@ -180,11 +182,11 @@ function CustomerDetail({ page, customer, back }: { page: PageProps; customer: R
       { label: 'Credit limit', value: money(customer.limit), icon: ShieldCheck },
       { label: 'Credit left', value: money(customer.limit - owed), icon: Wallet },
     ]} />
-    <section className="panel"><div className="panel-head"><h2>Vehicles</h2></div>
-      <DataTable headers={['Registration', 'Type', 'Driver', 'Phone']} empty="No vehicles added yet." rows={(customer.vehicles || []).map((v: Row) => ({ key: v.id, cells: [v.registration, v.type, v.driver || '—', v.phone || '—'] }))} />
+    <section className="panel"><div className="panel-head"><h2>{t('Vehicles')}</h2></div>
+      <DataTable headers={['Registration', 'Type', 'Driver', 'Phone']} empty="No vehicles added yet." rows={(customer.vehicles || []).map((v: Row) => ({ key: v.id, cells: [v.registration, t(v.type), v.driver || '—', ltr(v.phone) || '—'] }))} />
     </section>
-    <section className="panel section-gap"><div className="panel-head"><h2>Credit sales and payments</h2></div>
-      <DataTable headers={['Date', 'Type', 'Reference', 'Litres or packs', 'Amount']} empty="No credit sales or payments yet." rows={entries.map((t) => ({ key: t.id, cells: [formatDate(t.date), t.type, t.reference, t.qty ? number(t.qty) : '—', money(t.amount)] }))} />
+    <section className="panel section-gap"><div className="panel-head"><h2>{t('Credit sales and payments')}</h2></div>
+      <DataTable headers={['Date', 'Type', 'Reference', 'Litres or packs', 'Amount']} empty="No credit sales or payments yet." rows={entries.map((entry) => ({ key: entry.id, cells: [formatDate(entry.date), t(entry.type), entry.reference, entry.qty ? number(entry.qty) : '—', money(entry.amount)] }))} />
     </section>
   </>;
 }

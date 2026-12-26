@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { t } from '@/lib/i18n';
 
 type Props = {
   title: string;
@@ -33,8 +34,8 @@ export function Drawer({ title, onClose, children, variant = 'drawer', closeOnOu
       onMouseDown={(event) => { if (closeOnOutsideClick && event.target === event.currentTarget) onClose(); }}
     >
       <div className="drawer-head">
-        <h2 id="drawer-title">{title}</h2>
-        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={20} /></button>
+        <h2 id="drawer-title">{t(title)}</h2>
+        <button type="button" className="icon-button" aria-label={t('Close')} onClick={onClose}><X size={20} /></button>
       </div>
       {children}
     </dialog>

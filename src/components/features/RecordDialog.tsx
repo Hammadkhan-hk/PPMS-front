@@ -9,6 +9,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import { PastDayNote } from './PastDayNote';
 import { GainLoss } from './pages/shared';
+import { choices, ltr, t } from '@/lib/i18n';
 
 export type FormDialog = { kind: string; row?: Row; site?: string; expenseShift?: string };
 type Option = string | SelectOption;
@@ -83,55 +84,55 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     const numeric = type === 'number';
     return (
       <label className="field">
-        {label}{options.optional && ' (optional)'}
+        {t(label)}{options.optional && ' ' + t('(optional)')}
         <input name={key} type={type} required={!options.optional} value={values[key] ?? initial} onChange={(e) => change(key, e.target.value)}
           min={numeric ? 0 : options.min} max={options.max} step={numeric ? (options.whole ? 1 : 'any') : undefined}
           minLength={type === 'password' && key !== 'current' ? 8 : undefined}
           autoComplete={type === 'password' ? (key === 'current' ? 'current-password' : 'new-password') : undefined} />
-        {options.hint && <small className="helper">{options.hint}</small>}
+        {options.hint && <small className="helper">{t(options.hint)}</small>}
       </label>
     );
   }
-  function select(label: string, key: string, choices: Option[], initial = '', empty = `No ${label.toLowerCase()} to choose from yet.`) {
+  function select(label: string, key: string, choices: Option[], initial = '', empty = t('No {0} to choose from yet.', t(label).toLowerCase())) {
     const items = choices.map((choice) => (typeof choice === 'string' ? { id: choice, name: choice } : choice));
     const value = values[key] ?? initial;
     return (
       <label className="field">
-        {label}
+        {t(label)}
         <Select name={key} required value={items.some((item) => item.id === value) ? String(value) : ''} onChange={(next) => change(key, next)} options={items} />
-        {!items.length && <small className="helper">{empty}</small>}
+        {!items.length && <small className="helper">{t(empty)}</small>}
       </label>
     );
   }
-  const fixed = (label: string, value: string) => <label className="field">{label}<input readOnly value={value} /></label>;
+  const fixed = (label: string, value: string) => <label className="field">{t(label)}<input readOnly value={value} /></label>;
   const siteField = () => manager || expenseShift || fixedSite ? fixed('Site', fixedSite ? row.site : site) : select('Site', 'site', sites, site);
   const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], isManager(account) ? 'This site has no active account. Ask your admin to add one.' : 'This site has no active account. Add one under Accounts first.');
   const customerField = () => select('Customer', 'customer', atSite('customers').map((c) => ({ id: c.id, name: c.name })), row.customer, 'This site has no customers yet.');
   const notes = field('Notes', 'notes', 'text', '', { optional: true });
-  const tankOptions = atSite('tanks').map((t) => ({ id: t.id, name: t.name, note: product(t.product).name || 'No fuel' }));
+  const tankOptions = atSite('tanks').map((tank) => ({ id: tank.id, name: tank.name, note: product(tank.product).name || t('No fuel') }));
 
   function transactionFields() {
     const type = expenseShift ? 'Expense' : values.type || 'Expense', method = values.method || 'Cash';
     const typeField = expenseShift
-      ? <div className="form-summary">Expense for the {formatDate(shift?.date)} shift</div>
-      : select('Type', 'type', allowedTransactionTypes(account), 'Expense');
+      ? <div className="form-summary">{t('Expense for the {0} shift', formatDate(shift?.date))}</div>
+      : select('Type', 'type', choices(allowedTransactionTypes(account)), 'Expense');
     const reference = field('Reference or invoice number', 'reference');
-    const payment = (methods = ['Cash', 'Bank']) => <>{select('Paid by', 'method', methods, 'Cash')}{method !== 'Credit' && accountField()}</>;
+    const payment = (methods = ['Cash', 'Bank']) => <>{select('Paid by', 'method', choices(methods), 'Cash')}{method !== 'Credit' && accountField()}</>;
 
     if (type === 'Customer Credit Fuel Sale') {
       const readings = db.meters.filter((r: Row) => r.shift === shift?.id && r.status !== 'Void');
       const vehicles = db.customers.find((c: Row) => c.id === values.customer)?.vehicles || [];
       return <>{siteField()}{typeField}{customerField()}
         {select('Vehicle', 'vehicle', vehicles.map((v: Row) => ({ id: v.id, name: v.registration })), '', values.customer ? 'This customer has no vehicles yet. Add one on the customer page.' : 'Choose a customer first.')}
-        {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || 'Nozzle'), note: `${product(r.product).name}, ${number(liters(r))} L` })), '', 'Record a meter reading in this shift first.')}
+        {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || t('Nozzle')), note: t('{0}, {1} L', product(r.product).name, number(liters(r))) })), '', 'Record a meter reading in this shift first.')}
         {field('Litres', 'qty', 'number')}{reference}{notes}</>;
     }
     if (type === 'Fuel Stock Receipt') {
       const deliveries = unbilledDeliveries(db, site), delivery = deliveries.find((r) => r.id === values.delivery);
-      const waiting = deliveries.map((r) => ({ id: r.id, name: `${r.productName}, ${number(r.qty)} L`, note: `${formatDate(r.date)}, into ${r.tankName}` }));
-      return <>{siteField()}{typeField}{select('Delivery', 'delivery', [...waiting, { id: 'new', name: 'Not received yet, add to stock now' }], waiting.length ? '' : 'new')}
+      const waiting = deliveries.map((r) => ({ id: r.id, name: t('{0}, {1} L', r.productName, number(r.qty)), note: t('{0}, into {1}', formatDate(r.date), r.tankName) }));
+      return <>{siteField()}{typeField}{select('Delivery', 'delivery', [...waiting, { id: 'new', name: t('Not received yet, add to stock now') }], waiting.length ? '' : 'new')}
         {field('Supplier', 'party')}{!delivery && <>{select('Tank', 'tank', tankOptions)}{field('Litres received', 'qty', 'number')}</>}{field('Purchase price per litre (PKR)', 'rate', 'number')}
-        <div className="form-summary">Total: {money(Number(delivery?.qty ?? values.qty ?? 0) * Number(values.rate || 0))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
+        <div className="form-summary">{t('Total: {0}', money(Number(delivery?.qty ?? values.qty ?? 0) * Number(values.rate || 0)))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
     }
     return <>{siteField()}{typeField}
       {type === 'Customer Payment' ? customerField() : field(type === 'Supplier Payment' ? 'Supplier' : type === 'Expense' ? 'What was it for?' : 'Description', 'party')}
@@ -145,12 +146,12 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     // Every organization's sites, not only the one that is open now.
     const siteNames = full.settings.filter((s: Row) => s.organizationId === chosen && s.status !== 'Inactive').map((s: Row) => s.site);
     return <>{field('Full name', 'name')}{field('Email', 'email', 'email')}{field('Phone', 'phone', 'tel')}
-      {row.id ? fixed('Role', roleName(row.role)) : select('Role', 'role', ['Portal Admin', 'Operation Manager'].map((id) => ({ id, name: roleName(id) })), 'Operation Manager')}
+      {row.id ? fixed('Role', t(roleName(row.role))) : select('Role', 'role', ['Portal Admin', 'Operation Manager'].map((id) => ({ id, name: t(roleName(id)) })), 'Operation Manager')}
       {row.id ? fixed('Organization', full.organizations.find((o: Row) => o.id === row.organizationId)?.name || '—') : select('Organization', 'organizationId', organizations.map((o) => ({ id: o.id, name: o.name })), chosen)}
       {role === 'Operation Manager' && select('Site', 'site', siteNames, row.site)}
-      {row.id && select('Status', 'status', ['Active', 'Inactive'], row.status)}
+      {row.id && select('Status', 'status', choices(['Active', 'Inactive']), row.status)}
       {row.id ? field('New password', 'password', 'password', '', { optional: true, hint: 'Leave this blank to keep the current password.' })
-        : <p className="helper">They get an email with a private link to choose their own password.</p>}</>;
+        : <p className="helper">{t('They get an email with a private link to choose their own password.')}</p>}</>;
   }
 
   function priceFields() {
@@ -158,10 +159,10 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     const choose = !manager && sites.length > 1;
     const where: string = manager ? site : choose ? values.priceSite || (sites.includes(dialog.site || '') ? dialog.site : 'All Sites') : 'All Sites';
     const open: Row[] = db.nozzles.filter((n: Row) => n.product === row.id && (where === 'All Sites' || n.site === where) && n.status === 'Active' && db.shifts.some((s: Row) => s.site === n.site && s.status === 'Open'));
-    return <><div className="form-summary"><strong>{row.name}</strong><p>Now {priceText(row, where)}. The new price starts as soon as you save.</p></div>
-      {manager ? fixed('Site', site) : choose && select('Site', 'priceSite', [{ id: 'All Sites', name: 'All sites' }, ...sites], where)}
+    return <><div className="form-summary"><strong>{row.name}</strong><p>{t('Now {0}. The new price starts as soon as you save.', priceText(row, where))}</p></div>
+      {manager ? fixed('Site', site) : choose && select('Site', 'priceSite', [{ id: 'All Sites', name: t('All sites') }, ...sites], where)}
       {field('New price (PKR)', 'newprice', 'number')}{field('Reason', 'notes')}
-      {!!open.length && <><h3>Meter readings right now</h3><p className="helper">Fuel sold before these readings stays at the old price.</p>
+      {!!open.length && <><h3>{t('Meter readings right now')}</h3><p className="helper">{t('Fuel sold before these readings stays at the old price.')}</p>
         {open.map((n) => {
           const current = db.shifts.find((s: Row) => s.site === n.site && s.status === 'Open');
           const last = db.meters.filter((r: Row) => r.nozzle === n.id && r.shift === current.id).at(-1);
@@ -174,31 +175,31 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     // A manager can only pick the day that is due. An admin may skip days, for example after a closure.
     const next = nextShiftDate(db, site), last = db.shifts.find((s: Row) => s.site === site)?.date, day = values.businessDate ?? next ?? today();
     return <>{siteField()}{field('Shift date', 'businessDate', 'date', next ?? today(), { min: manager ? next : last, max: manager ? next ?? today() : today(),
-      hint: next && `The last shift was for ${formatDate(last)}, so the next one is for ${formatDate(next)}.` })}
-      {day < today() && <p className="info-box">You are opening a past day. Everything you enter is saved to {formatDate(day)}, not to today. Enter that day's price and readings.</p>}
+      hint: next && t('The last shift was for {0}, so the next one is for {1}.', formatDate(last), formatDate(next)) })}
+      {day < today() && <p className="info-box">{t('You are opening a past day. Everything you enter is saved to {0}, not to today. Enter that day\'s price and readings.', formatDate(day))}</p>}
       {!!fuels.length && <>
-        <div className="form-summary"><strong>Prices now</strong>{fuels.map((p) => <p key={p.id}>{p.name}: {money(priceAt(p, site))}</p>)}</div>
-        {select('Has the price changed?', 'priceChanged', [{ id: 'no', name: 'No, keep the old price' }, { id: 'yes', name: 'Yes, enter the new price' }])}
-        {values.priceChanged === 'yes' && <>{fuels.map((p) => <div key={p.id}>{field(`New price of ${p.name} (PKR)`, 'price_' + p.id, 'number', priceAt(p, site))}</div>)}
-          <p className="helper">The whole shift sells at the new price, at {site} only. Leave a fuel as it is if its price is the same.</p></>}
+        <div className="form-summary"><strong>{t('Prices now')}</strong>{fuels.map((p) => <p key={p.id}>{p.name}: {money(priceAt(p, site))}</p>)}</div>
+        {select('Has the price changed?', 'priceChanged', [{ id: 'no', name: t('No, keep the old price') }, { id: 'yes', name: t('Yes, enter the new price') }])}
+        {values.priceChanged === 'yes' && <>{fuels.map((p) => <div key={p.id}>{field(t('New price of {0} (PKR)', p.name), 'price_' + p.id, 'number', priceAt(p, site))}</div>)}
+          <p className="helper">{t('The whole shift sells at the new price, at {0} only. Leave a fuel as it is if its price is the same.', site)}</p></>}
       </>}
-      <p className="helper">Opening meters and tank stock are carried over from the last closed shift.</p></>;
+      <p className="helper">{t('Opening meters and tank stock are carried over from the last closed shift.')}</p></>;
   }
 
   function deleteShiftFields() {
     const contents = shiftContents(db, row), asking = kind === 'Ask to delete shift';
-    return <><div className="form-summary"><strong>{row.site}</strong><p>Shift for {formatDate(row.date)}, {String(row.status).toLowerCase()}</p></div>
-      {contents.length ? <><h3>In this shift</h3><Details items={contents} /></> : <p>Nothing has been entered in this shift.</p>}
+    return <><div className="form-summary"><strong>{row.site}</strong><p>{t('Shift for {0}, {1}', formatDate(row.date), t(String(row.status).toLowerCase()))}</p></div>
+      {contents.length ? <><h3>{t('In this shift')}</h3><Details items={contents} /></> : <p>{t('Nothing has been entered in this shift.')}</p>}
       {field('Reason', 'notes', 'text', '', { optional: true })}
-      <p className="helper">{asking ? 'Nothing changes until your admin deletes the shift.' : 'All of this stops counting, and balances, meters and tank stock go back to what they were before the shift. A price changed when it opened stays. The Super Admin can still see the shift in Shift History.'}</p></>;
+      <p className="helper">{asking ? t('Nothing changes until your admin deletes the shift.') : t('All of this stops counting, and balances, meters and tank stock go back to what they were before the shift. A price changed when it opened stays. The Super Admin can still see the shift in Shift History.')}</p></>;
   }
 
   function closeShiftFields() {
     const { nozzles, tanks } = closingChecklist(db, row);
-    const items = [...nozzles.map((n) => ({ ...n, name: n.name + ' final reading' })), ...tanks.map((t) => ({ ...t, name: t.name + ' dip' }))];
-    return <><div className="form-summary"><strong>{row.site}</strong><p>Shift for {formatDate(row.date)}</p></div>
+    const items = [...nozzles.map((n) => ({ ...n, name: t('{0} final reading', n.name) })), ...tanks.map((tank) => ({ ...tank, name: t('{0} dip', tank.name) }))];
+    return <><div className="form-summary"><strong>{row.site}</strong><p>{t('Shift for {0}', formatDate(row.date))}</p></div>
       {items.map((item) => <div className="check-row" key={item.id}>{item.done ? <Check size={17} /> : <Clock size={17} />} {item.name} <Badge>{item.done ? 'Done' : 'Missing'}</Badge></div>)}
-      {notes}<p className="helper">Once the shift is closed its readings, dips and transactions are locked.</p></>;
+      {notes}<p className="helper">{t('Once the shift is closed its readings, dips and transactions are locked.')}</p></>;
   }
 
   function fields() {
@@ -207,58 +208,58 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Price': return priceFields();
       case 'Transaction': return transactionFields();
       case 'Close shift': return closeShiftFields();
-      case 'Organization': return <>{field('Organization name', 'name')}{row.id ? select('Status', 'status', ['Active', 'Inactive'], row.status) : field('First site name', 'siteName')}</>;
+      case 'Organization': return <>{field('Organization name', 'name')}{row.id ? select('Status', 'status', choices(['Active', 'Inactive']), row.status) : field('First site name', 'siteName')}</>;
       case 'Site': return <>{row.id ? fixed('Site name', row.name) : field('Site name', 'site')}{field('Address', 'address', 'text', '', { optional: true })}
         {field('Shift opening time', 'start', 'time', '07:00', { hint: 'A shift lasts 24 hours. A new time applies from the next shift.' })}
-        {!row.id && <p className="helper">After saving, add its Site Manager under User Management.</p>}</>;
+        {!row.id && <p className="helper">{t('After saving, add its Site Manager under User Management.')}</p>}</>;
       case 'Profile': return <>{field('Full name', 'name')}{field('Email', 'email', 'email')}{field('Phone', 'phone', 'tel', '', { optional: true })}</>;
       case 'Password': return <>{field('Current password', 'current', 'password')}{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}</>;
-      case 'Reset password': return <><div className="form-summary"><strong>{row.name}</strong><p>{row.email}</p></div>{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}
-        <p className="helper">The old password stops working. Tell {row.name} the new one yourself.</p>
-        {isSuperAdmin(account) && row.status === 'Active' && <p className="helper">Not signed in yet? <button type="button" className="text-button" onClick={() => onWelcome(row.id)}>Send the welcome email again</button></p>}</>;
+      case 'Reset password': return <><div className="form-summary"><strong>{row.name}</strong><p>{ltr(row.email)}</p></div>{field('New password', 'password', 'password', '', { hint: 'At least 8 characters.' })}{field('New password again', 'confirm', 'password')}
+        <p className="helper">{t('The old password stops working. Tell {0} the new one yourself.', row.name)}</p>
+        {isSuperAdmin(account) && row.status === 'Active' && <p className="helper">{t('Not signed in yet?')}{' '}<button type="button" className="text-button" onClick={() => onWelcome(row.id)}>{t('Send the welcome email again')}</button></p>}</>;
       case 'Product': {
         const lubricant = row.id ? row.category === 'Lubricant' : values.type === 'Lubricant';
-        return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', row.fuelType || row.category) : select('Type', 'type', ['Petrol', 'Diesel', 'Lubricant'], 'Petrol')}
-          {row.id ? <div className="form-summary">Price: {priceText(row)}. Use Change price to update it.</div> : field('Selling price (PKR)', 'price', 'number')}
+        return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', t(row.fuelType || row.category)) : select('Type', 'type', choices(['Petrol', 'Diesel', 'Lubricant']), 'Petrol')}
+          {row.id ? <div className="form-summary">{t('Price: {0}. Use Change price to update it.', priceText(row))}</div> : field('Selling price (PKR)', 'price', 'number')}
           {lubricant && <>{field('Brand', 'brand', 'text', '', { optional: true })}{field('Pack size', 'pack')}{!!sites.length && <>{select('Stock at site', 'site', sites, site)}
-            {field('Packs in stock', 'stock', 'number', siteStock(row, site), { whole: true, hint: row.id ? 'A different number is saved as a stock correction.' : undefined })}</>}</>}{notes}</>;
+            {field('Packs in stock', 'stock', 'number', siteStock(row, site), { whole: true, hint: row.id ? t('A different number is saved as a stock correction.') : undefined })}</>}</>}{notes}</>;
       }
       case 'Customer': return <>{field('Company or customer name', 'name')}{field('Contact person', 'contact')}{field('Phone', 'phone', 'tel')}{siteField()}
         {field('Credit limit (PKR)', 'limit', 'number', 500000)}{!row.id && field('Amount already owed (PKR)', 'opening', 'number', 0)}{field('Days to pay', 'terms', 'number', 30, { whole: true })}{notes}</>;
-      case 'Vehicle': return <>{field('Registration number', 'registration')}{select('Vehicle type', 'type', ['Truck', 'Bus', 'Van', 'Car', 'Motorcycle'], 'Truck')}{field('Driver', 'driver', 'text', '', { optional: true })}{field('Driver phone', 'phone', 'tel', '', { optional: true })}</>;
-      case 'Account': return <>{field('Account name', 'name')}{select('Type', 'type', ['Cash', 'Bank'], 'Cash')}
+      case 'Vehicle': return <>{field('Registration number', 'registration')}{select('Vehicle type', 'type', choices(['Truck', 'Bus', 'Van', 'Car', 'Motorcycle']), 'Truck')}{field('Driver', 'driver', 'text', '', { optional: true })}{field('Driver phone', 'phone', 'tel', '', { optional: true })}</>;
+      case 'Account': return <>{field('Account name', 'name')}{select('Type', 'type', choices(['Cash', 'Bank']), 'Cash')}
         {values.type === 'Bank' && <>{field('Bank', 'bank')}{field('Account number or IBAN', 'number')}</>}{siteField()}{!row.id && field('Opening balance (PKR)', 'opening', 'number', 0)}</>;
-      case 'Facility': return <>{field('Facility name', 'name')}{select('Type', 'type', ['Shopping Mart', 'Service Center', 'ATM', 'Car Wash', 'Kiosk', 'Advertising Space', 'Other'], row.type)}{siteField()}
+      case 'Facility': return <>{field('Facility name', 'name')}{select('Type', 'type', choices(['Shopping Mart', 'Service Center', 'ATM', 'Car Wash', 'Kiosk', 'Advertising Space', 'Other']), row.type)}{siteField()}
         {field('Tenant', 'tenant', 'text', '', { optional: true })}{field('Monthly rent (PKR)', 'rent', 'number', 0)}{field('Agreement starts', 'start', 'date', today())}
         {field('Agreement ends', 'end', 'date', addDays(today(), 365))}{field('Rent due day of the month', 'due', 'number', 5, { whole: true })}{notes}</>;
       case 'Nozzle': return <>{field('Nozzle name', 'name')}{siteField()}{select('Tank', 'tank', tankOptions, row.tank, 'This site has no tanks. Add a tank first.')}
-        {used ? fixed('Opening meter', number(row.opening)) : field('Opening meter', 'opening', 'number', 0)}<p className="helper">The nozzle sells whatever fuel is in its tank.</p></>;
+        {used ? fixed('Opening meter', number(row.opening)) : field('Opening meter', 'opening', 'number', 0)}<p className="helper">{t('The nozzle sells whatever fuel is in its tank.')}</p></>;
       case 'Reading': {
         const last: Row | undefined = db.meters.filter((r: Row) => r.nozzle === row.id && r.shift === shift?.id && r.status !== 'Void').at(-1);
-        return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>Opening meter: {number(last?.opening ?? row.opening)}</p><p>Rate: {money(last?.rate ?? priceAt(product(row.product), row.site))} per litre</p></div>
+        return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>{t('Opening meter: {0}', number(last?.opening ?? row.opening))}</p><p>{t('Rate: {0} per litre', money(last?.rate ?? priceAt(product(row.product), row.site)))}</p></div>
           {field('Closing meter', 'closing', 'number', last?.closing ?? row.opening)}{field('Testing litres', 'testing', 'number', last?.testing ?? 0)}</>;
       }
       case 'DIP': {
         const { expected, physical, dipMm } = tankLevels(db, row), measured = String(values.physical ?? physical ?? '');
-        return <><div className="form-summary"><strong>{row.name} · {row.site}</strong><p>Expected stock: {number(expected)} L</p></div>
+        return <><div className="form-summary"><strong>{row.name} · {row.site}</strong><p>{t('Expected stock: {0} L', number(expected))}</p></div>
         {field('Dip (MM)', 'dipMm', 'number', dipMm ?? '')}{field('Measured stock (L)', 'physical', 'number', physical ?? '')}
         {measured !== '' && <GainLoss banner litres={Number(measured) - expected} />}{field('Reason for a difference', 'notes', 'text', '', { optional: true })}</>;
       }
       case 'Sale': {
         const chosen = product(values.product);
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');
-        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: p.name, note: `${p.pack || 'Pack'}, ${siteStock(p, site)} in stock` })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
-          {chosen.id && <div className="form-summary">Total: {money(priceAt(chosen, site) * Number(values.qty ?? 1))}</div>}{select('Paid by', 'method', ['Cash', 'Bank', 'Credit'], 'Cash')}
+        return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: p.name, note: t('{0}, {1} in stock', p.pack || t('Pack'), siteStock(p, site)) })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
+          {chosen.id && <div className="form-summary">{t('Total: {0}', money(priceAt(chosen, site) * Number(values.qty ?? 1)))}</div>}{select('Paid by', 'method', choices(['Cash', 'Bank', 'Credit']), 'Cash')}
           {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
       }
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', (shift?.date ?? today()).slice(0, 7))}
         {field('Due date', 'due', 'date', shift?.date ?? today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
-      case 'Rent payment': return <><div className="form-summary">Still owed: {money(row.amount - row.received)}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
+      case 'Rent payment': return <><div className="form-summary">{t('Still owed: {0}', money(row.amount - row.received))}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
       case 'Open shift': return openShiftFields();
       case 'Delete shift': case 'Ask to delete shift': return deleteShiftFields();
-      case 'Decline deletion': return <><p>{row.by} asked to delete the shift for {formatDate(row.date)} at {row.site}. The shift stays as it is.</p>{field('Reason', 'notes', 'text', '', { optional: true, hint: 'Your manager sees this.' })}</>;
-      case 'Reopen': return <>{field('Reason for reopening', 'notes')}<p className="helper">Only the latest shift at a site can be reopened.</p></>;
-      case 'Void': return <><p>{row.type} of {money(row.amount)}, reference {row.reference}. Voiding takes it out of every balance and report.</p>{field('Reason for voiding', 'notes')}</>;
+      case 'Decline deletion': return <><p>{t('{0} asked to delete the shift for {1} at {2}. The shift stays as it is.', row.by, formatDate(row.date), row.site)}</p>{field('Reason', 'notes', 'text', '', { optional: true, hint: 'Your manager sees this.' })}</>;
+      case 'Reopen': return <>{field('Reason for reopening', 'notes')}<p className="helper">{t('Only the latest shift at a site can be reopened.')}</p></>;
+      case 'Void': return <><p>{t('{0} of {1}, reference {2}. Voiding takes it out of every balance and report.', t(row.type), money(row.amount), row.reference)}</p>{field('Reason for voiding', 'notes')}</>;
       default: return null;
     }
   }
@@ -270,9 +271,9 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     setError('');
     try {
       const entered = Object.fromEntries(new FormData(event.currentTarget)) as Row;
-      if ('confirm' in entered && entered.password !== entered.confirm) throw Error('The two new passwords do not match.');
+      if ('confirm' in entered && entered.password !== entered.confirm) throw Error(t('The two new passwords do not match.'));
       if (entered.priceChanged === 'yes' && Object.keys(entered).every((key) => !key.startsWith('price_') || Number(entered[key]) === priceAt(product(key.slice(6)), site)))
-        throw Error('These are all the old prices. Enter the new price, or choose "No, keep the old price".');
+        throw Error(t('These are all the old prices. Enter the new price, or choose "No, keep the old price".'));
       if (kind === 'Password') {
         await onPassword(entered.current, entered.password);
         return onSaved(kind, account.id, false);
@@ -282,7 +283,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       const id = await onSave(kind, { site, ...entered, confirm: undefined, row: target, newId, expenseShift, ...(kind === 'Product' && { stockWas: siteStock(row, site) }) });
       onSaved(kind, id, !target, forShift && shift && shift.date !== today() ? shift.date : undefined);
     } catch (problem) {
-      setError((problem as Error).message || 'This could not be saved. Try again.');
+      setError((problem as Error).message || t('This could not be saved. Try again.'));
       setSaving(false);
     }
   }
@@ -293,8 +294,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       <form onSubmit={submit}>
         <div className="drawer-body">{forShift && <PastDayNote db={db} shift={shift} />}{fields()}<FormError>{error}</FormError></div>
         <div className="drawer-footer">
-          <button type="button" className="button" onClick={onClose}>Cancel</button>
-          <button className="button primary" type="submit" disabled={saving}>{saving ? 'Saving…' : submitLabels[kind] || 'Save'}</button>
+          <button type="button" className="button" onClick={onClose}>{t('Cancel')}</button>
+          <button className="button primary" type="submit" disabled={saving}>{saving ? t('Saving…') : t(submitLabels[kind] || 'Save')}</button>
         </div>
       </form>
     </Drawer>

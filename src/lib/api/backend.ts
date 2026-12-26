@@ -1,4 +1,5 @@
 import { createClient } from '../../../utils/supabase/client';
+import { t } from '../i18n';
 import type { Row } from './model';
 import { splitDeleted } from './operations';
 
@@ -11,7 +12,7 @@ export const supabase = () => (client ??= createClient());
 
 /** Errors raised by the rules in supabase/migrations carry a message written for the person. */
 function explain(error: { code?: string; message: string }) {
-  if (['P0001', '42501'].includes(error.code || '') && !error.message.startsWith('permission denied')) return new FormError(error.message);
+  if (['P0001', '42501'].includes(error.code || '') && !error.message.startsWith('permission denied')) return new FormError(t(error.message));
   console.error(error);
   return new FormError(error.code ? 'This could not be saved. Try again.' : tryAgain);
 }
@@ -35,7 +36,7 @@ export async function saveEntry(kind: string, entry: Row): Promise<string> {
   }
   const { data, error } = await supabase().functions.invoke('manage-user', { body: { kind, entry } });
   if (error) throw explain({ message: error.message, code: error.context instanceof Response ? 'server' : undefined });
-  if (data.error) throw new FormError(data.error);
+  if (data.error) throw new FormError(t(data.error));
   return data.id;
 }
 
@@ -68,13 +69,16 @@ const recordNames: Record<string, string> = {
   fuel_credit_sales: 'credit fuel sale', suppliers: 'supplier', fuel_deliveries: 'fuel delivery', accounts: 'account', transactions: 'transaction', supplier_bills: 'fuel purchase',
   lubricant_deliveries: 'lubricant delivery', lubricant_sales: 'lubricant sale', lubricant_adjustments: 'lubricant stock', facilities: 'facility', rent_bills: 'rent bill', rent_payments: 'rent payment', shift_delete_requests: 'request to delete a shift',
 };
+/** Reasons PPMS writes itself. A reason typed by a person stays as typed. */
+export const reasonText = (reason?: string) => (['First price', 'Stock corrected', 'Opening stock'].includes(reason!) ? t(reason!) : reason);
 const statusWords: Record<string, string> = { void: 'Voided', inactive: 'Turned off', active: 'Turned on', closed: 'Closed', open: 'Reopened', deleted: 'Deleted', approved: 'Approved', declined: 'Declined' };
 
-function describe(entry: Row) {
-  if (entry.reason === 'Password changed') return 'Changed the password of ' + entry.full_name;
+/** One line of the change history, in the chosen language. */
+export function describeChange(entry: Row) {
+  if (entry.reason === 'Password changed') return t('Changed the password of {0}', entry.full_name);
   const verb = entry.action === 'insert' ? 'Added' : entry.action === 'delete' ? 'Deleted' : entry.status !== entry.old_status ? statusWords[entry.status] : 'Edited';
   const name = entry.name || entry.full_name || entry.registration || entry.reference || entry.date;
-  return [`${verb} ${recordNames[entry.table_name] || entry.table_name}`, name, entry.price && 'Rs ' + Number(entry.price), entry.reason].filter(Boolean).join(' · ');
+  return [t(verb + ' {0}', t(recordNames[entry.table_name] || entry.table_name)), name, entry.price && 'Rs ' + Number(entry.price), reasonText(entry.reason)].filter(Boolean).join(' · ');
 }
 
 /** The newest changes, or those of one record. */
@@ -88,9 +92,9 @@ export async function loadHistory(recordId?: string): Promise<Row[]> {
   if (recordId) query = query.eq('record_id', recordId);
   const { data, error } = await query;
   if (error) throw error;
-  return (data as Row[]).map((entry) => ({
+  return (data as Row[]).map((row) => ({ ...row, name: row.name || row.old_name }) as Row).map((entry) => ({
     id: entry.id, organizationId: entry.organization_id, by: entry.actor_name,
     at: new Date(entry.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Karachi' }),
-    action: describe({ ...entry, name: entry.name || entry.old_name }),
+    action: describeChange(entry), change: entry,
   }));
 }
