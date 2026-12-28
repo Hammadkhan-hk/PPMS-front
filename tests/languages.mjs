@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 const ts = createRequire(import.meta.url)('typescript');
 const out = join(await mkdtemp(join(tmpdir(), 'ppms-languages-')), 'languages.mjs');
 await build({
-  stdin: { contents: "export * from './src/lib/i18n'; export { default as ur } from './src/lib/i18n/ur'; export { default as sd } from './src/lib/i18n/sd'; export * from './src/lib/utils'; export { roleName, menu } from './src/lib/api/permissions'; export { expenseTypes } from './src/lib/api/cash';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/i18n'; export { default as ur } from './src/lib/i18n/ur'; export { default as sd } from './src/lib/i18n/sd'; export * from './src/lib/utils'; export { roleName, menu } from './src/lib/api/permissions'; export { expenseGroups, expenseHints } from './src/lib/api/cash';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', outfile: out, external: ['react'], logLevel: 'silent',
   banner: { js: `import { createRequire as r } from 'node:module'; const require = r(${JSON.stringify(import.meta.url)});` },
 }).catch((e) => { throw e; });
@@ -56,7 +56,7 @@ for (const [, message] of (await readFile('supabase/functions/manage-user/index.
 for (const kind of ['organization', 'site', 'user', 'product', 'customer', 'account', 'facility', 'nozzle']) for (const verb of ['Add ', 'Edit ']) add(verb + kind, 'RecordDialog');
 for (const word of ['entry', 'reading', 'nozzle', 'day', 'expense', 'rent bill', 'pack']) for (const form of [word, word === 'entry' ? 'entries' : word + 's']) add('{0} ' + form, 'plural');
 for (const [, label] of (await readFile('src/lib/api/cash.ts', 'utf8')).matchAll(/label: '([^']+)'/g)) add(label, 'cash.ts');
-for (const type of app.expenseTypes) add(type, 'cash.ts');
+for (const text of [...app.expenseGroups.flatMap((group) => [group.name, ...group.types]), ...Object.values(app.expenseHints)]) add(text, 'cash.ts');
 for (const verb of ['Added', 'Edited', 'Deleted', 'Voided', 'Turned on', 'Turned off', 'Closed', 'Reopened', 'Approved', 'Declined']) add(verb + ' {0}', 'change history');
 
 const places = (text) => [...text.matchAll(/\{\d\}/g)].map(String).sort().join();

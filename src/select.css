@@ -162,6 +162,15 @@
   cursor: default
 }
 
+.select-list .select-group {
+  min-height: 0;
+  padding: 12px 12px 4px;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: default
+}
+
 /* Where it stands */
 .field .select {
   margin-top: 6px

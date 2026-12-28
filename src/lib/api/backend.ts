@@ -67,7 +67,7 @@ const recordNames: Record<string, string> = {
   organizations: 'organization', sites: 'site', profiles: 'user', products: 'product', product_prices: 'price', tanks: 'tank', nozzles: 'nozzle', shifts: 'shift',
   shift_tank_dips: 'tank dip', meter_readings: 'meter reading', shift_sales_splits: 'sales breakdown', customers: 'customer', customer_vehicles: 'vehicle',
   fuel_credit_sales: 'credit fuel sale', suppliers: 'supplier', fuel_deliveries: 'fuel delivery', accounts: 'account', transactions: 'transaction', supplier_bills: 'fuel purchase',
-  lubricant_deliveries: 'lubricant delivery', lubricant_sales: 'lubricant sale', lubricant_adjustments: 'lubricant stock', facilities: 'facility', rent_bills: 'rent bill', rent_payments: 'rent payment', shift_delete_requests: 'request to delete a shift',
+  lubricant_deliveries: 'lubricant delivery', lubricant_sales: 'lubricant sale', lubricant_adjustments: 'lubricant stock', facilities: 'facility', rent_bills: 'rent bill', rent_payments: 'rent payment', shift_delete_requests: 'request to delete a shift', fuel_orders: 'fuel order',
 };
 /** Reasons PPMS writes itself. A reason typed by a person stays as typed. */
 export const reasonText = (reason?: string) => (['First price', 'Stock corrected', 'Opening stock'].includes(reason!) ? t(reason!) : reason);

@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react';
 import { rightToLeft, t } from '@/lib/i18n';
 
-/** `note` is the quieter second part of a choice, such as a tank's fuel. */
-export type SelectOption = { id: string; name: string; note?: string; disabled?: boolean };
+/** `note` is the quieter second part of a choice, such as a tank's fuel. Choices that follow each other with the same `group` get it as a heading. */
+export type SelectOption = { id: string; name: string; note?: string; group?: string; disabled?: boolean };
 
 type Props = {
   options: (string | SelectOption)[];
@@ -86,7 +86,7 @@ export function Select({ options, value, defaultValue = '', onChange, name, requ
     };
   }, [open]);
   useEffect(() => {
-    if (open) list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
+    if (open) list.current?.querySelectorAll('[role=option]')[active]?.scrollIntoView({ block: 'nearest' });
   }, [open, active]);
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -137,11 +137,14 @@ export function Select({ options, value, defaultValue = '', onChange, name, requ
         <ul ref={list} id={id} popover="manual" role="listbox" aria-label={t(ariaLabel || 'Choices')} className="select-list"
           onMouseDown={(event) => event.preventDefault()} onClick={(event) => event.preventDefault()}>
           {items.map((item, i) => (
-            <li key={item.id} id={`${id}-${i}`} role="option" aria-selected={i === chosen} aria-disabled={item.disabled || undefined} className={i === active ? 'active' : ''}
+            <Fragment key={item.id}>
+            {item.group && item.group !== items[i - 1]?.group && <li role="presentation" className="select-group">{item.group}</li>}
+            <li id={`${id}-${i}`} role="option" aria-selected={i === chosen} aria-disabled={item.disabled || undefined} className={i === active ? 'active' : ''}
               onPointerMove={() => { if (!item.disabled && i !== active) setActive(i); }} onClick={() => pick(i)}>
               <span>{item.name}{item.note && <small>{item.note}</small>}</span>
               {i === chosen && <Check size={17} aria-hidden="true" />}
             </li>
+            </Fragment>
           ))}
           {!items.length && <li className="select-none">{t('Nothing to choose from yet.')}</li>}
         </ul>

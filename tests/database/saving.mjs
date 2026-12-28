@@ -2,7 +2,7 @@
 // Run on a freshly built local database. See docs/database/DESIGN.md.
 import pg from 'pg';
 import { randomUUID as uuid } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+import { mkdtemp, readFile } from 'node:fs/promises'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 pg.types.setTypeParser(1700, Number);
 if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DB || '')) throw new Error('These tests write records. Set DB to a local test database, never the live one.');
@@ -113,6 +113,10 @@ await no(M1, 'reading below litres on credit', 'Reading', { row: N1, closing: 10
   await ok(M1, 'expense', 'Transaction', e); eq(await save(M1, 'Transaction', e), id, 'the same form sent twice is saved once'); eq((await q("select count(*)::int n from transactions where reference='E-1'"))[0].n, 1, 'one row'); }
 eq(await q("select category, account_id, method from transactions where reference='E-1'"), [{ category: 'Other', account_id: null, method: '' }], 'an expense never names an account, and has a type');
 await ok(M1, 'expense above every balance', 'Transaction', { type: 'Expense', category: 'JazzCash', reference: 'E-2', amount: 9000000, party: 'x' });
+{ const list = [...(await readFile('src/lib/api/cash.ts', 'utf8')).split('expenseTypes =')[0].matchAll(/types: \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
+  eq(list.length, 32, 'the types the app offers');
+  for (const [i, category] of list.entries()) await ok(M1, 'expense type ' + category, 'Transaction', { type: 'Expense', category, reference: 'ET-' + i, amount: 1, party: 'x' });
+  await q("delete from transactions where reference like 'ET-%'"); }
 await no(M1, 'made-up type of expense', 'Transaction', { type: 'Expense', category: 'Gift', reference: 'E-3', amount: 1 }, /type of expense/);
 { const e = (await ws(M1)).transactions.find((t) => t.reference === 'E-2'); eq([e.category, 'account' in e, 'method' in e, 'receivedOn' in e], ['JazzCash', false, false, false], 'read back with its type'); }
 await no(M1, 'expense for an old shift', 'Transaction', { expenseShift: uuid(), reference: 'E-2', account: CASH, amount: 1 }, /no longer open/);
@@ -407,6 +411,28 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   await no(ME, 'a payment above what is owed', 'Transaction', paid('P1', 12101, day(-1)), /owes Rs 12,100/);
   await ok(ME, 'a payment for a closed day', 'Transaction', paid('P1', 10, day(-1))); await ok(ME, 'a payment with no day', 'Transaction', paid('P2', 5));
   eq([(await sold('P1')).date, (await sold('P2')).date, (await sold('Z1')).date], [day(-1), day(0), day(-1)], 'payments show the day they came in');
+}
+// Planned orders -----------------------------------------------------------------------------------------------------
+{
+  const O = await ok(SUPER, 'orders organization', 'Organization', { name: 'Eta', siteName: 'East' }); await ok(SUPER, 'its second site', 'Site', { organizationId: O, site: 'Hill' });
+  const HEAD = await person('ohead', 'Portal Admin', O), ME = await person('ome', 'Operation Manager', O, 'East'), OTHER = await person('oother', 'Operation Manager', O, 'Hill'), AWAY = await person('oaway', 'Portal Admin', await ok(SUPER, 'another organization', 'Organization', { name: 'Theta', siteName: 'East' }));
+  const fuel = await ok(HEAD, 'fuel', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), other = await ok(HEAD, 'fuel without a tank', 'Product', { name: 'D', code: 'D', type: 'Diesel', price: 90 }), oil = await ok(HEAD, 'oil', 'Product', { name: 'O', code: 'O', type: 'Lubricant', price: 5, pack: '1 L', site: 'East', stock: 5, stockWas: 0 });
+  const tank = await ok(HEAD, 'tank', 'Tank', { site: 'East', name: 'T', product: fuel, capacity: 10000, opening: 5000 }), noz = await ok(HEAD, 'nozzle', 'Nozzle', { site: 'East', name: 'N', tank, opening: 0 });
+  const plan = (date, qty, more) => ({ product: fuel, date, qty, ...more }), orders = async (who) => (await ws(who)).fuelOrders.map((o) => [o.site, o.date, o.qty]);
+  await no(ME, 'an order for yesterday before any shift', 'Fuel order', plan(day(-1), 10), /not closed yet/);
+  await ok(ME, 'an order without a shift', 'Fuel order', plan(day(0), 8000)); await ok(ME, 'the same day again', 'Fuel order', plan(day(0), 16000.5)); eq(await orders(ME), [['East', day(0), 16000.5]], 'one order a day, with the last figure');
+  await ok(HEAD, 'an admin plans too', 'Fuel order', plan(day(3), 5000, { site: 'East' })); await no(HEAD, 'an order without a site', 'Fuel order', plan(day(3), 5000), /Choose a site/);
+  eq((await orders(OTHER)).length, 0, 'another site does not see them'); eq((await as(OTHER, 'select 1 from fuel_orders')).length, 0, 'nor in the table'); eq((await ws(AWAY)).fuelOrders, [], 'nor another organization');
+  await no(OTHER, 'an order at a site without that tank', 'Fuel order', plan(day(0), 5), /has a tank for/);
+  await no(AWAY, 'an order for another organization', 'Fuel order', plan(day(0), 5, { site: 'East', organizationId: O }), /has a tank for/);
+  for (const [name, entry, message] of [['a fuel with no tank here', { product: other }, /has a tank for/], ['oil', { product: oil }, /has a tank for/], ['no fuel', { product: '' }, /has a tank for/], ['no day', { date: '' }, /not closed yet/], ['a wrong day', { date: 'soon' }, /valid date/], ['a day too far away', { date: day(61) }, /within the next 60 days/], ['less than nothing', { qty: -1 }, /valid number/], ['too many decimals', { qty: 1.2345 }, /at most 3 decimal/], ['nothing to take away', { date: day(5), qty: 0 }, /Enter the litres/]])
+    await no(ME, 'an order with ' + name, 'Fuel order', { ...plan(day(2), 100), ...entry }, message);
+  try { await as(ME, 'delete from fuel_orders'); note(false, 'orders cannot be changed around save()', 'deleted'); } catch (e) { note(/permission denied/.test(e.message), 'orders cannot be changed around save()', e.message); }
+  const stock = (await ws(ME)).tanks[0].opening, shift = await ok(ME, 'open today', 'Open shift', { businessDate: day(0) }); eq([(await ws(ME)).shifts[0].stockOpening[tank], stock], [5000, 5000], 'a planned order is not stock');
+  await ok(ME, 'the open day can still change', 'Fuel order', plan(day(0), 7000)); await ok(ME, 'reading', 'Reading', { row: noz, closing: 50, testing: 0 }); await ok(ME, 'dip', 'DIP', { row: tank, physical: 4950, dipMm: 5 }); await ok(ME, 'close', 'Close shift', { row: shift });
+  await no(ME, 'an order for a closed day', 'Fuel order', plan(day(0), 1), /not closed yet/); await no(ME, 'taking away the order of a closed day', 'Fuel order', plan(day(0), 0), /not closed yet/);
+  await ok(ME, 'zero takes an order away', 'Fuel order', plan(day(3), 0)); eq(await orders(HEAD), [['East', day(0), 7000]], 'only that one is gone');
+  eq((await as(HEAD, "select action from audit_log where table_name = 'fuel_orders' order by id")).map((r) => r.action), ['insert', 'update', 'insert', 'update', 'delete'], 'every change is in the history');
 }
 // Sign-in guards
 for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])

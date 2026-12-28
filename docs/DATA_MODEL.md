@@ -30,6 +30,7 @@ The app keeps the shorter names it already used. `workspace()` translates them.
 | customers | customers | site |
 | customers.vehicles | customer_vehicles | customer |
 | transactions | transactions, fuel_credit_sales, supplier_bills | shift, then account, customer, meter reading, supplier or delivery by type |
+| fuelOrders | fuel_orders, one per site, fuel and day | site, product |
 | receipts | fuel_deliveries, lubricant_deliveries | shift, tank or product, supplier |
 | sales | lubricant_sales | shift, product, account or customer |
 | products.stockBySite | lubricant_adjustments, with deliveries and sales | site, product |
@@ -51,6 +52,7 @@ These are views, never stored: `account_balances`, `customer_balances`, `supplie
 - Balances and receivables are totals up to the end date, including opening balances. Records without a creation date in the report are treated as opening records.
 - An expense has a `category` and no account, and `account_balances` leaves expenses out, older ones with an account too.
 - `received_on` on a customer payment is the day the money came in. Reports use it instead of the shift's day.
+- A planned order (`fuel_orders`) never changes stock. Zero litres deletes it, and the change history keeps it.
 - `shift_sales_splits` is no longer filled in by the app and does not hold up closing a shift.
 - Fuel meter revenue is not a bank receipt. Money enters an account only when someone records it.
 

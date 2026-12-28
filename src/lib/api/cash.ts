@@ -4,8 +4,47 @@ import { businessDate, inReportRange } from './reportRange';
 
 const sum = (rows: Row[], value: (r: Row) => number) => rows.reduce((total, r) => total + value(r), 0);
 
-/** The choices in the expense form. The database keeps the same list. */
-export const expenseTypes = ['Office', 'Maintenance', 'Bank transfer', 'JazzCash', 'Easypaisa', 'Fuel card', 'Credit card', 'QR code', 'Other'];
+/** The choices in the expense form, as on the pump's own daily expense sheet. The database keeps the same list. */
+export const expenseGroups: { name: string; types: string[] }[] = [
+  { name: 'Running costs', types: ['Office', 'Maintenance', 'General supplies', 'Stationery', 'Site bike fuel', 'IT and communication', 'Sales promotion', 'Charity', 'Cash van', 'Construction', 'Head office', 'Franchise fee', 'Government fees', 'Social security'] },
+  { name: 'Staff', types: ['Staff salary', 'Eid allowance', 'Sales target reward', 'Volume incentive', 'KPI reward'] },
+  { name: 'Discounts and rate differences', types: ['Petrol discount', 'Diesel discount', 'Lubricant discount', 'Petrol rate difference', 'Diesel rate difference', 'Hi-Octane rate difference'] },
+  { name: 'Paid by bank, card or phone', types: ['Bank transfer', 'JazzCash', 'Easypaisa', 'Fuel card', 'Credit card', 'QR code'] },
+  { name: 'Anything else', types: ['Other'] },
+];
+export const expenseTypes = expenseGroups.flatMap((group) => group.types);
+/** Someone who pays by bank, card or phone is not an expense that needs a description. */
+export const needsDescription = (type: string) => !expenseGroups[3].types.includes(type);
+
+/** What to write for a type, shown under the description. */
+export const expenseHints: Record<string, string> = {
+  'Office': 'For example: tea and cleaning for the office',
+  'Maintenance': 'For example: nozzle repair on machine 2',
+  'General supplies': 'For example: water bill for August',
+  'IT and communication': 'For example: charging cable for the card machine',
+  'Construction': 'For example: contractor and the work done',
+  'Government fees': 'For example: which fee and for which month',
+  'Social security': 'For example: contribution for August',
+  'Staff salary': 'Write who was paid, and say if it is an advance.',
+  'Eid allowance': 'Write who was paid.',
+  'Sales target reward': 'Write who was paid.',
+  'Volume incentive': 'Write who was paid.',
+  'KPI reward': 'Write who was paid.',
+  'Petrol discount': 'Write who got the discount, the litres and the discount per litre.',
+  'Diesel discount': 'Write who got the discount, the litres and the discount per litre.',
+  'Lubricant discount': 'Write who got the discount and on which product.',
+  'Petrol rate difference': 'Write the litres, the old price and the new price.',
+  'Diesel rate difference': 'Write the litres, the old price and the new price.',
+  'Hi-Octane rate difference': 'Write the litres, the old price and the new price.',
+  'Bank transfer': 'For example: who paid, and into which bank',
+  'Credit card': 'Enter the full card machine sale. The bank keeps its commission out of this amount, so do not add the commission as another expense.',
+};
+
+/** Descriptions already used for this type at this site, the latest first. */
+export function pastDescriptions(db: Row, site: string, type: string): string[] {
+  const used = db.transactions.filter((r: Row) => r.type === 'Expense' && r.site === site && r.category === type && r.party && r.status !== 'Void');
+  return [...new Set<string>(used.sort((a: Row, b: Row) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map((r: Row) => r.party))].slice(0, 8);
+}
 
 /** Everything customers took on credit, fuel and lubricants alike, in the order the records come. `litres` is for fuel, `packs` for lubricants. */
 export function creditPurchases(db: Row): Row[] {

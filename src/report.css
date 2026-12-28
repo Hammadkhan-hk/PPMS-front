@@ -428,3 +428,57 @@
     opacity: 0
   }
 }
+
+/* Order planning: a wide sheet like the one it replaces. The date stays in view while the rest scrolls sideways. */
+.plan-table {
+  font-variant-numeric: tabular-nums
+}
+
+.plan-table :is(th, td) {
+  padding: 10px 16px
+}
+
+.plan-table :is(th, td):nth-child(n+2) {
+  text-align: end
+}
+
+.plan-table :is(th, td):first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border)
+}
+
+.plan-table th:first-child,
+.plan-table .plan-ahead td,
+.plan-table .plan-ahead td:first-child {
+  background: var(--raised)
+}
+
+.plan-table td small {
+  display: block;
+  color: var(--muted)
+}
+
+.plan-table .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px
+}
+
+/* The date stands still on that side, so only the far side fades. */
+@media screen {
+  .table-scroll:has(>.plan-table) {
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--more-right)), transparent)
+  }
+
+  :root[dir="rtl"] .table-scroll:has(>.plan-table) {
+    mask-image: linear-gradient(to left, #000 calc(100% - var(--more-right)), transparent)
+  }
+}
+
+/* These notes are sentences, so they go on to a second line. */
+.plan-stats .stat-note {
+  white-space: normal
+}

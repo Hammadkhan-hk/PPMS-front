@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Check, Clock } from 'lucide-react';
 import { liters, money, number, type Row } from '@/lib/api/model';
-import { expenseTypes } from '@/lib/api/cash';
+import { expenseGroups, expenseHints, needsDescription, pastDescriptions } from '@/lib/api/cash';
 import { closingChecklist, creditChoices, fuelSales, hasHistory, nextShiftDate, priceAt, priceText, shiftContents, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
+import { firstPlanDay } from '@/lib/api/orderPlan';
 import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
 import { addDays, formatDate, today } from '@/lib/utils';
 import { Badge, Details, FormError } from '@/components/ui/Display';
@@ -35,7 +36,7 @@ const titles: Record<string, string> = {
   Price: 'Change price', Reading: 'Record meter reading', DIP: 'Record tank dip', NFR: 'Bill rent', 'Rent payment': 'Collect rent',
   Sale: 'Record lubricant sale', Transaction: 'Add transaction', 'Credit purchase': 'Add credit purchase', Profile: 'Edit profile', Password: 'Change password', 'Reset password': 'Set new password',
   Vehicle: 'Add vehicle', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction',
-  'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request',
+  'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request', 'Fuel order': 'Plan an order',
 };
 const submitLabels: Record<string, string> = {
   Price: 'Change price', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction', Password: 'Change password', 'Reset password': 'Set password',
@@ -83,15 +84,16 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     });
   }
 
-  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string; min?: string; max?: string } = {}) {
+  function field(label: string, key: string, type = 'text', initial: string | number = '', options: { optional?: boolean; whole?: boolean; hint?: string; min?: string; max?: string; suggestions?: string[] } = {}) {
     const numeric = type === 'number';
     return (
       <label className="field">
         {t(label)}{options.optional && ' ' + t('(optional)')}
-        <input name={key} type={type} required={!options.optional} value={values[key] ?? initial} onChange={(e) => change(key, e.target.value)}
+        <input name={key} type={type} list={options.suggestions?.length ? key + '-suggestions' : undefined} required={!options.optional} value={values[key] ?? initial} onChange={(e) => change(key, e.target.value)}
           min={numeric ? 0 : options.min} max={options.max} step={numeric ? (options.whole ? 1 : 'any') : undefined}
           minLength={type === 'password' && key !== 'current' ? 8 : undefined}
           autoComplete={type === 'password' ? (key === 'current' ? 'current-password' : 'new-password') : undefined} />
+        {!!options.suggestions?.length && <datalist id={key + '-suggestions'}>{options.suggestions.map((text) => <option key={text} value={text} />)}</datalist>}
         {options.hint && <small className="helper">{t(options.hint)}</small>}
       </label>
     );
@@ -137,9 +139,10 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
 
     if (onCredit) return <>{siteField()}{typeField}{creditFields()}</>;
     if (type === 'Expense') {
-      // Someone who pays by card or phone is not an expense that needs a description.
-      const described = ['Office', 'Maintenance', 'Other'].includes(values.category);
-      return <>{siteField()}{typeField}{select('Type of expense', 'category', choices(expenseTypes))}{field('What was it for?', 'party', 'text', '', { optional: !described })}
+      const category: string = values.category || '';
+      const types = expenseGroups.flatMap((group) => choices(group.types).map((choice) => ({ ...choice, group: t(group.name) })));
+      return <>{siteField()}{typeField}{select('Type of expense', 'category', types)}
+        {field('What was it for?', 'party', 'text', '', { optional: !needsDescription(category), hint: expenseHints[category], suggestions: pastDescriptions(db, site, category) })}
         {field('Amount (PKR)', 'amount', 'number')}{reference}{notes}<p className="helper">{t('This comes off the sale of the shift, not off an account.')}</p></>;
     }
     if (type === 'Customer Payment') {
@@ -277,6 +280,9 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', (shift?.date ?? today()).slice(0, 7))}
         {field('Due date', 'due', 'date', shift?.date ?? today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
       case 'Rent payment': return <><div className="form-summary">{t('Still owed: {0}', money(row.amount - row.received))}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
+      case 'Fuel order': return <><div className="form-summary"><strong>{product(row.product).name}</strong><p>{site}</p></div><input type="hidden" name="product" value={row.product} />
+        {field('Day', 'date', 'date', '', { min: firstPlanDay(db, site, today()), max: addDays(today(), 60) })}{field('Litres to order', 'qty', 'number', '', { hint: 'Enter 0 to take the order away.' })}
+        <p className="helper">{t('A planned order does not change tank stock. Stock goes up when the delivery is received.')}</p></>;
       case 'Open shift': return openShiftFields();
       case 'Delete shift': case 'Ask to delete shift': return deleteShiftFields();
       case 'Decline deletion': return <><p>{t('{0} asked to delete the shift for {1} at {2}. The shift stays as it is.', row.by, formatDate(row.date), row.site)}</p>{field('Reason', 'notes', 'text', '', { optional: true, hint: 'Your manager sees this.' })}</>;

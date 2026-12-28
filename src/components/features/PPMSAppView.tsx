@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Bell, Building2, Check, ClipboardList, Droplets, FileText, Fuel, HandCoins, History, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Bell, Building2, CalendarClock, Check, ClipboardList, Droplets, FileText, Fuel, HandCoins, History, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { usePPMSViewModel } from '@/hooks/usePPMSViewModel';
 import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
@@ -25,6 +25,7 @@ import { DailyReportPage } from './pages/DailyReportPage';
 import { DashboardPage, lastDay } from './pages/DashboardPage';
 import { ExpensePage } from './pages/ExpensePage';
 import { IncomePage } from './pages/IncomePage';
+import { OrderPlanningPage } from './pages/OrderPlanningPage';
 import { AccountsPage, CustomersPage, FacilitiesPage, LubricantSalesPage, ProductsPage, RentPage } from './pages/FinancePages';
 import { MeterReadingsPage, ShiftHistoryPage, StockPage, TransactionsPage } from './pages/OperationsPages';
 import { allDates, type Filters, type PageProps } from './pages/shared';
@@ -34,7 +35,7 @@ const allSites = 'All Sites';
 
 const navigation: [string, [string, LucideIcon][]][] = [
   ['Overview', [['Dashboard', LayoutDashboard], ['Daily Report', FileText]]],
-  ['Operations', [['Tanks', Droplets], ['Nozzle & Meter Readings', Fuel], ['Expense', Wallet], ['Income', HandCoins], ['Stock Reconciliation', Droplets], ['Transactions', ArrowLeftRight], ['Shift History', History]]],
+  ['Operations', [['Tanks', Droplets], ['Nozzle & Meter Readings', Fuel], ['Expense', Wallet], ['Income', HandCoins], ['Stock Reconciliation', Droplets], ['Order Planning', CalendarClock], ['Transactions', ArrowLeftRight], ['Shift History', History]]],
   ['Receiving', receiptPages.map((name): [string, LucideIcon] => [name, Package])],
   ['Products and rent', [['Products & Pricing', Package], ['Lubricant Sales', ShoppingBag], ['NFR Management', Building2], ['NFR Entry', Receipt]]],
   ['Finance', [['Accounts', Wallet], ['Customers', Users]]],
@@ -155,7 +156,7 @@ export default function PPMSAppView() {
     if (kind === 'Organization' && isNew) void switchOrganization(id);
     setDialog(null);
     if (kind === 'User' && isNew) return void sendWelcome(id, t('User added.') + ' ');
-    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? t('{0} is closed. Next, open the shift for {1}.', formatDate(day), formatDate(addDays(day, 1))) : t('Saved to {0}', formatDate(day))) : t('Saved')), day ? 7000 : undefined);
+    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined', 'Fuel order': 'Order saved' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? t('{0} is closed. Next, open the shift for {1}.', formatDate(day), formatDate(addDays(day, 1))) : t('Saved to {0}', formatDate(day))) : t('Saved')), day ? 7000 : undefined);
   }
   function exportRows(name: string, rows: Row[]) {
     if (!rows.length) return notify(t('There is nothing to export'));
@@ -193,6 +194,7 @@ export default function PPMSAppView() {
       case 'Expense': return <ExpensePage key={site} page={props} />;
       case 'Income': return <IncomePage key={site} page={props} />;
       case 'Stock Reconciliation': return <StockPage page={props} />;
+      case 'Order Planning': return <OrderPlanningPage key={site + organizationId} page={props} />;
       case 'Transactions': return <TransactionsPage page={props} range={range} />;
       case 'Shift History': return <ShiftHistoryPage key={site} page={props} range={range} />;
       case 'Products & Pricing': return <ProductsPage page={props} />;

@@ -1,5 +1,17 @@
 # PPMS change history
 
+## 2026-12-28 — Order planning
+Needs the database migration `20261228002941_order_planning.sql`, applied before the app goes live and after `20261228002823_expense_types.sql`.
+- New Order Planning page under Stock Reconciliation, for every role: each fuel's stock, order, received, day sales, dip, remaining, days of stock left, and gain or loss by day, as in the pump's Order Planning sheet. Tanks of the same fuel are added together.
+- Orders can be planned from the open day up to 60 days ahead. They show how long the stock would last, and never change tank stock.
+- Average sales is per finished day. The sheet divided by the date itself, which gave about 0 to 6 litres.
+
+## 2026-12-28 — More types of expense
+Needs the database migration `20261228002823_expense_types.sql`, applied before the app goes live.
+- The expense form offers the types of the pump's own daily expense sheet, under headings: running costs, staff, discounts and rate differences, and money paid by bank, card or phone. The nine earlier types stay.
+- Each type says what to write as the description, and descriptions used before for that type at the site are suggested.
+- The commission on card sales is not a type. The bank keeps it out of the card sale, which already comes off cash in hand in full.
+
 ## 2026-12-28 — Expense and Income pages, cash in hand
 Needs the database migration `20261227235429_expense_and_income.sql`, applied before the app goes live.
 - Expenses come off the sale only. The form no longer asks for an account, and no expense changes an account's balance, including those saved before.
