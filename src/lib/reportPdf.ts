@@ -10,6 +10,8 @@ import { formatDate, formatTime, plural } from './utils';
 // The light theme's colours, since the PDF is a white page.
 const ink = '#142C30', muted = '#506461', line = '#d5e0dc', tint = '#e8f0ec', petrol = '#006C5C', gain = '#326442', loss = '#a13f35';
 const edge = 14, width = 210 - edge * 2, bottom = 297 - 16;
+/** Where tables start on the pages after the first, below the heading. */
+const pageTop = 41;
 const font = 'OpenSans';
 
 /** jsPDF wants the font as text. */
@@ -36,10 +38,17 @@ const right = (content: string, more: object = {}): CellInput => ({ content, sty
 
 export async function buildDailyReport(report: DailyReport) {
   const [regular, bold, mark] = await Promise.all([fontText('OpenSans-Regular.ttf'), fontText('OpenSans-Semibold.ttf'), logo(), loadNameFont(JSON.stringify(report))]);
-  return inEnglish(() => draw(report, regular, bold, mark));
+  return inEnglish(() => {
+    // Everything but the nozzle readings belongs on the first page, so the rows move closer together when they have to.
+    for (const space of [1, 0.8, 0.6, 0.45]) {
+      const { doc, onePage } = draw(report, regular, bold, mark, space);
+      if (onePage) return doc;
+    }
+    return draw(report, regular, bold, mark, 1).doc;
+  });
 }
 
-function draw(report: DailyReport, regular: string, bold: string, mark: string) {
+function draw(report: DailyReport, regular: string, bold: string, mark: string, space: number) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   for (const [file, data, style] of [['r.ttf', regular, 'normal'], ['b.ttf', bold, 'bold']]) {
     doc.addFileToVFS(file, data);
@@ -51,10 +60,13 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
     doc.setFont(font, style).setFontSize(size).setTextColor(color).text(text, x, y, { align });
   };
 
-  // Heading
-  doc.addImage(mark, 'PNG', edge - 2, 11, 36.6, 11);
-  write('Daily report', 210 - edge, 19, 17, ink, 'bold', 'right');
-  doc.setDrawColor(petrol).setLineWidth(0.6).line(edge, 26, 210 - edge, 26);
+  /** On every page. */
+  const heading = () => {
+    doc.addImage(mark, 'PNG', edge - 2, 11, 36.6, 11, 'logo');
+    write('Daily report', 210 - edge, 19, 17, ink, 'bold', 'right');
+    doc.setDrawColor(petrol).setLineWidth(0.6).line(edge, 26, 210 - edge, 26);
+  };
+  heading();
   const siteLines: string[] = doc.setFont(font, 'bold').setFontSize(13).splitTextToSize(report.site, 74);
   write(siteLines, edge, 34, 13, ink, 'bold');
   write(formatDate(report.date), edge, 34 + siteLines.length * 5.6, 10, muted);
@@ -79,22 +91,26 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
     while (size > 6 && doc.setFont(font, 'bold').setFontSize(size).getTextWidth(value) > room) size -= 0.5;
     write(value, x, y + 12.5, size, ink, 'bold');
   });
-  y += 25;
+  y += 18.5 + 6.5 * space;
 
+  const size = space < 0.6 ? 7.5 : space < 1 ? 8 : 8.5, pad = 1.7 * space, gap = 5 + 5 * space;
+  const room = (need: number) => {
+    if (y + need > bottom) { doc.addPage(); y = pageTop; }
+  };
   const section = (title: string, need = 24) => {
-    if (y + need > bottom) { doc.addPage(); y = 18; }
+    room(need);
     write(title, edge, y, 11.5, ink, 'bold');
     y += 2.5;
   };
   type Options = Parameters<typeof autoTable>[1];
   const table = (options: Options) => {
     autoTable(doc, {
-      startY: y, margin: { left: edge, right: edge, top: 18, bottom: 18 }, theme: 'plain', rowPageBreak: 'avoid',
-      styles: { font, fontSize: 8.5, textColor: ink, cellPadding: { top: 1.7, bottom: 1.7, left: 2, right: 2 }, lineColor: line, lineWidth: { bottom: 0.2 }, valign: 'middle', overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', textColor: muted, fontSize: 8, fillColor: tint }, footStyles: { fontStyle: 'bold', fillColor: tint }, showFoot: 'lastPage',
+      startY: y, margin: { left: edge, right: edge, top: pageTop - 2, bottom: 18 }, theme: 'plain', rowPageBreak: 'avoid',
+      styles: { font, fontSize: size, textColor: ink, cellPadding: { top: pad, bottom: pad, left: 2, right: 2 }, lineColor: line, lineWidth: { bottom: 0.2 }, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', textColor: muted, fontSize: size - 0.5, fillColor: tint }, footStyles: { fontStyle: 'bold', fillColor: tint }, showFoot: 'lastPage',
       ...options,
     });
-    y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
+    y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + gap;
   };
 
   const { stock, totals } = report;
@@ -106,21 +122,11 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
     foot: stock.length > 1 ? [['All tanks', '', right(number(totals.opening)), right(number(totals.received)), right(number(totals.sold)), right(number(totals.closing)), right(signed(totals.variance), { textColor: tone(totals.variance) }), '']] : undefined,
   });
   if (stock.some((t) => !t.measured)) {
-    write('* Expected stock. This tank has no dip yet.', edge, y - 5, 8, muted);
-    y += 2;
+    write('* Expected stock. This tank has no dip yet.', edge, y - gap + 4.5, 8, muted);
+    y += 4.5;
   }
 
-  section('Nozzle readings');
-  table({
-    head: [['Nozzle', right('Opening'), right('Closing'), right('Testing'), right('Sold (L)'), right('Rate'), right('Amount')]],
-    body: stock.flatMap((t): RowInput[] => [
-      [{ content: `${t.name} (${t.productName})`, colSpan: 7, styles: { fontStyle: 'bold', textColor: petrol, cellPadding: { top: 3, bottom: 1.4, left: 2, right: 2 } } }],
-      ...(t.meters.length ? t.meters.map((m): RowInput => [m.name, right(number(m.opening)), right(number(m.closing)), right(number(m.testing)), right(number(m.net)), right(money(m.rate)), right(money(m.amount))]) : [[{ content: 'No readings yet.', colSpan: 7 }]]),
-    ]),
-    foot: [['Total fuel', '', '', '', right(number(report.volume)), '', right(money(report.fuelSales))]],
-  });
-
-  const lines = (count: number) => 18 + count * 6.6;
+  const lines = (count: number) => 2.5 + (count + 1) * (size * 0.41 + pad * 2);
   section('Sales by product', lines(report.salesLines.length + 1));
   table({
     head: [['Product', right('Quantity'), right('Amount')]],
@@ -142,28 +148,63 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
     foot: report.creditRows.length > 1 ? [['Total on credit', '', '', '', right(money(report.cash.credit))]] : undefined,
   });
 
-  const cash = cashLines(report.cash);
-  section('Cash in hand', lines(cash.length));
+  // Side by side, each in half of the page.
+  const cash = cashLines(report.cash), flow = report.money, half = (width - 8) / 2, second = edge + half + 8;
+  room(lines(Math.max(cash.length + 1, 7)) + 6);
+  const top = y;
+  section('Cash in hand', 0);
   table({
-    body: cash.slice(0, -1).map((line): RowInput => [line.label, right(money(line.amount))]),
+    margin: { left: edge, top: pageTop - 2, bottom: 18 }, tableWidth: half,
+    body: cash.slice(0, -1).map((line): RowInput => [line.label, right(money(line.amount), { cellWidth: 32 })]),
     foot: [['Cash in hand', right(money(report.cash.inHand))]],
   });
-
-  const flow = report.money;
-  section('Cash and bank', lines(6));
+  const left = y;
+  y = top;
+  write('Cash and bank', second, y, 11.5, ink, 'bold');
+  y += 2.5;
   table({
+    margin: { left: second, top: pageTop - 2, bottom: 18 }, tableWidth: half,
     body: [['Opening balance', right(money(flow.opening))], ['Money in', right(money(flow.moneyIn), { textColor: gain })], ['Money out', right(money(flow.moneyOut), { textColor: loss })],
       [{ content: 'Closing balance', styles: { fontStyle: 'bold', fillColor: tint } }, right(money(flow.closing), { fontStyle: 'bold', fillColor: tint })], ['Held in cash', right(money(flow.cash))], ['Held in bank', right(money(flow.bank))]],
   });
-  if (report.fuelSales > 0) write('Cash from fuel is counted here once a Fuel Collection is recorded.', edge, y - 5, 8, muted);
+  if (report.fuelSales > 0) {
+    const note: string[] = doc.setFont(font, 'normal').setFontSize(7.5).splitTextToSize('Cash from fuel is counted here once a Fuel Collection is recorded.', half);
+    write(note, second, y - gap + 4.5, 7.5, muted);
+    y += note.length * 3.2;
+  }
+  y = Math.max(left, y);
+  const onePage = doc.getNumberOfPages() === 1 && y - gap <= bottom;
+
+  // Last, and not split over two pages when it fits on one.
+  section('Nozzle readings', Math.min(bottom - pageTop, lines(1 + stock.reduce((rows, t) => rows + 1.3 + Math.max(1, t.meters.length), 0))));
+  table({
+    head: [['Nozzle', right('Opening'), right('Closing'), right('Testing'), right('Sold (L)'), right('Rate'), right('Amount')]],
+    body: stock.flatMap((t): RowInput[] => [
+      [{ content: `${t.name} (${t.productName})`, colSpan: 7, styles: { fontStyle: 'bold', textColor: petrol, cellPadding: { top: pad + 1.3, bottom: pad, left: 2, right: 2 } } }],
+      ...(t.meters.length ? t.meters.map((m): RowInput => [m.name, right(number(m.opening)), right(number(m.closing)), right(number(m.testing)), right(number(m.net)), right(money(m.rate)), right(money(m.amount))]) : [[{ content: 'No readings yet.', colSpan: 7 }]]),
+    ]),
+    foot: [['Total fuel', '', '', '', right(number(report.volume)), '', right(money(report.fuelSales))]],
+  });
+
+  // At the bottom of the last page: two lines, with empty room above them for the stamp and the signature.
+  const signLine = bottom - 9, signWidth = 56;
+  if (y - gap > signLine - 28) doc.addPage();
+  doc.setDrawColor(muted).setLineWidth(0.25).line(edge, signLine, edge + signWidth, signLine).line(210 - edge - signWidth, signLine, 210 - edge, signLine);
+  write('Site stamp', edge, signLine + 5, 9, muted);
+  write('Site manager signature', 210 - edge, signLine + 5, 9, muted, 'normal', 'right');
 
   const pages = doc.getNumberOfPages(), made = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' });
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
+    if (i > 1) {
+      heading();
+      write(doc.splitTextToSize(report.site, 120)[0], edge, 33, 10, ink, 'bold');
+      write(formatDate(report.date), 210 - edge, 33, 10, muted, 'normal', 'right');
+    }
     write(`${report.site}, ${formatDate(report.date)}. Made with PPMS on ${made}.`, edge, 288, 7.5, muted);
     write(`Page ${i} of ${pages}`, 210 - edge, 288, 7.5, muted, 'normal', 'right');
   }
-  return doc;
+  return { doc, onePage };
 }
 
 export async function saveDailyReport(report: DailyReport) {

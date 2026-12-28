@@ -1,5 +1,8 @@
 # PPMS change history
 
+## 2026-12-29 — Daily report PDF
+- The nozzle readings are the last table of the PDF. Tank stock, sales, expenses, credit parties, cash in hand, and cash and bank are together on the first page. Every page has the heading and its page number, and the last page ends with lines for the site stamp and the site manager's signature. The figures are the same. No database change.
+
 ## 2026-12-29 — Lubricant sales without an account
 Needs the database migration `20261228213433_sale_without_account.sql`, applied before the app goes live.
 - Record lubricant sale no longer asks for an account. The sale goes into the sale of the shift and the sales by product, and does not change an account balance. Sales saved before keep their account.
