@@ -417,6 +417,38 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   await ok(ME, 'a payment for a closed day', 'Transaction', paid('P1', 10, day(-1))); await ok(ME, 'a payment with no day', 'Transaction', paid('P2', 5));
   eq([(await sold('P1')).date, (await sold('P2')).date, (await sold('Z1')).date], [day(-1), day(0), day(-1)], 'payments show the day they came in');
 }
+// A nozzle set up on the wrong tank, moved during the shift ----------------------------------------------------------------
+{
+  const V = await ok(SUPER, 'nozzle organization', 'Organization', { name: 'Iota', siteName: 'East' }), HEAD = await person('nhead', 'Portal Admin', V), ME = await person('nme', 'Operation Manager', V, 'East'), AWAY = await person('naway', 'Portal Admin', await ok(SUPER, 'one more organization', 'Organization', { name: 'Kappa', siteName: 'East' }));
+  const at = { site: 'East' }, pet = await ok(HEAD, 'petrol', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), hsd = await ok(HEAD, 'diesel', 'Product', { name: 'D', code: 'D', type: 'Diesel', price: 90.5 });
+  const mk = (name, product, opening) => ok(HEAD, 'tank ' + name, 'Tank', { ...at, name, product, capacity: 10000, opening }), p1 = await mk('P1', pet, 5000), p2 = await mk('P2', pet, 3000), d1 = await mk('D1', hsd, 2000), low = await mk('LOW', hsd, 10);
+  const a = await ok(HEAD, 'nozzle A', 'Nozzle', { ...at, name: 'A', tank: p1, opening: 0 }), b = await ok(HEAD, 'nozzle B', 'Nozzle', { ...at, name: 'B', tank: d1, opening: 0 });
+  const till = await ok(HEAD, 'till', 'Account', { ...at, name: 'C', type: 'Cash', opening: 0 }), buyer = await ok(HEAD, 'buyer', 'Customer', { ...at, name: 'Ali', limit: 100000, terms: 1, opening: 0 });
+  const move = (tank, more) => ({ ...at, row: a, name: 'A', tank, opening: 0, ...more });
+  const one = async (day) => (await ws(HEAD)).meters.filter((m) => m.nozzle === a && (!day || m.shift === day)).map((m) => [m.tank, m.product, m.opening, m.closing, m.testing, m.rate]);
+  const left = async (tank, shift) => Number((await q('select private.tank_expected($1, $2) n', [tank, shift]))[0].n), site = async () => { const n = (await ws(HEAD)).nozzles.find((x) => x.id === a); return [n.tank, n.product]; };
+  const old = await ok(ME, 'shift', 'Open shift', { businessDate: day(-1) });
+  await ok(ME, 'a manager moves it before a reading', 'Nozzle', move(p2)); await ok(ME, 'and back', 'Nozzle', move(p1));
+  await ok(ME, 'reading', 'Reading', { row: a, closing: 100, testing: 10 });
+  await no(ME, 'a manager moves it after a reading', 'Nozzle', move(d1), /ask an admin/); await no(AWAY, 'another organization moves it', 'Nozzle', move(d1), /not found/);
+  await ok(ME, 'a manager still renames it', 'Nozzle', move(p1, { name: 'A1' }));
+  await no(HEAD, 'into a tank without enough', 'Nozzle', move(low), /more than the 10 L left in LOW/); eq(await one(), [[p1, pet, 0, 100, 10, 100]], 'a refused move changes nothing');
+  await ok(HEAD, 'an admin moves it to the right tank', 'Nozzle', move(d1));
+  eq([await one(), await site(), await left(p1, old), await left(d1, old)], [[[d1, hsd, 0, 100, 10, 90.5]], [d1, hsd], 5000, 1900], 'the reading, fuel, rate and both tanks follow');
+  await ok(SUPER, 'the super admin moves it', 'Nozzle', { ...move(p2), organizationId: V }); eq([await one(), await left(p2, old), await left(d1, old)], [[[p2, pet, 0, 100, 10, 100]], 2900, 2000], 'and again for the super admin');
+  const credit = await ok(ME, 'credit', 'Transaction', { type: 'Customer Credit Fuel Sale', customer: buyer, product: pet, qty: 20, reference: 'N1' });
+  await no(HEAD, 'another fuel after a credit sale', 'Nozzle', move(d1), /sold on credit/); await ok(HEAD, 'the same fuel after a credit sale', 'Nozzle', move(p1)); eq((await one())[0][5], 100, 'at the same rate');
+  await ok(HEAD, 'void the credit sale', 'Void', { row: credit, notes: 'mistake' });
+  const money = await ok(HEAD, 'collection', 'Transaction', { ...at, type: 'Fuel Collection', account: till, amount: 9000, reference: 'N2' });
+  await no(HEAD, 'a cheaper fuel after the money came in', 'Nozzle', move(d1), /Void a collection first/); await ok(HEAD, 'void the collection', 'Void', { row: money, notes: 'mistake' });
+  await ok(ME, 'split', 'Sales split', { row: old, split: { [pet]: { credit: 0, card: 50, own: 10 } } }); await no(HEAD, 'litres paid by card', 'Nozzle', move(d1), /add up to more than the fuel sold for P/);
+  await ok(ME, 'split taken back', 'Sales split', { row: old, split: { [pet]: { credit: 0, card: 0, own: 0 } } });
+  await ok(HEAD, 'new price of diesel', 'Price', { row: hsd, newprice: 95, priceSite: 'East', ['snap_' + b]: 5 }); await no(HEAD, 'a fuel whose price changed today', 'Nozzle', move(d1), /changed during this shift/);
+  await ok(ME, 'final B', 'Reading', { row: b, closing: 5, testing: 0 }); for (const [tank, physical] of [[p1, 4900], [p2, 3000], [d1, 1995], [low, 10]]) await ok(ME, 'dip', 'DIP', { row: tank, physical, dipMm: 5 });
+  await ok(ME, 'close', 'Close shift', { row: old }); const next = await ok(ME, 'next shift', 'Open shift', { businessDate: day(0) });
+  await ok(ME, 'reading of today', 'Reading', { row: a, closing: 130, testing: 0 }); await ok(HEAD, 'moved today', 'Nozzle', move(d1));
+  eq([await one(old), await one(next)], [[[p1, pet, 0, 100, 10, 100]], [[d1, hsd, 100, 130, 0, 95]]], 'closed days stay as they were');
+}
 // Planned orders -----------------------------------------------------------------------------------------------------
 {
   const O = await ok(SUPER, 'orders organization', 'Organization', { name: 'Eta', siteName: 'East' }); await ok(SUPER, 'its second site', 'Site', { organizationId: O, site: 'Hill' });

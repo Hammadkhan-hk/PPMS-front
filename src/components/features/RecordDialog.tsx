@@ -257,8 +257,15 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Facility': return <>{field('Facility name', 'name')}{select('Type', 'type', choices(['Car Wash', 'Mart', 'Tire Shop', 'Kulfi Shop', 'Other']), row.type)}{siteField()}
         {field('Tenant', 'tenant', 'text', '', { optional: true })}{field('Monthly rent (PKR)', 'rent', 'number', 0)}{field('Agreement starts', 'start', 'date', today())}
         {field('Agreement ends', 'end', 'date', addDays(today(), 365))}{field('Rent due day of the month', 'due', 'number', 5, { whole: true })}{notes}</>;
-      case 'Nozzle': return <>{field('Nozzle name', 'name')}{siteField()}{select('Tank', 'tank', tankOptions, row.tank, 'This site has no tanks. Add a tank first.')}
-        {used ? fixed('Opening meter', number(row.opening)) : field('Opening meter', 'opening', 'number', 0)}<p className="helper">{t('The nozzle sells whatever fuel is in its tank.')}</p></>;
+      case 'Nozzle': {
+        // An admin can move a nozzle during a shift. What it recorded in that shift goes with it.
+        const newTank = !manager && row.id && values.tank !== row.tank && db.tanks.find((tank: Row) => tank.id === values.tank);
+        const moves = newTank && db.meters.some((r: Row) => r.nozzle === row.id && r.shift === shift?.id && r.status !== 'Void');
+        return <>{field('Nozzle name', 'name')}{siteField()}{select('Tank', 'tank', tankOptions, row.tank, 'This site has no tanks. Add a tank first.')}
+        {used ? fixed('Opening meter', number(row.opening)) : field('Opening meter', 'opening', 'number', 0)}<p className="helper">{t('The nozzle sells whatever fuel is in its tank.')}</p>
+        {moves && <div className="form-summary"><p>{t('This nozzle already has a reading in the open shift. It moves to {0} too, and its litres come out of that tank.', newTank.name)}</p>
+          {newTank.product !== row.product && <p>{t('The litres count as {0}, at {1} per litre.', product(newTank.product).name, money(priceAt(product(newTank.product), row.site)))}</p>}</div>}</>;
+      }
       case 'Reading': {
         const last: Row | undefined = db.meters.filter((r: Row) => r.nozzle === row.id && r.shift === shift?.id && r.status !== 'Void').at(-1);
         return <><div className="form-summary"><strong>{row.name} · {product(row.product).name}</strong><p>{t('Opening meter: {0}', number(last?.opening ?? row.opening))}</p><p>{t('Rate: {0} per litre', money(last?.rate ?? priceAt(product(row.product), row.site)))}</p></div>

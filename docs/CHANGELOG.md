@@ -1,5 +1,11 @@
 # PPMS change history
 
+## 2026-12-29 — Moving a nozzle during a shift
+Needs the database migration `20261228211415_move_nozzle.sql`, applied before the app goes live.
+- Super Admins and Admins can move a nozzle to another tank after a reading was recorded in the open shift. The reading moves too: tank stock, fuel and rate are corrected. Closed shifts do not change.
+- It is refused when the fuel changes and litres of it are already sold on credit, when the new fuel's price changed during the shift, or when the tank does not hold enough.
+- Site Managers are told to close the shift or ask an admin.
+
 ## 2026-12-29 — HOBC
 Needs the database migration `20261228205037_hobc.sql`, applied before the app goes live.
 - A product can be of type HOBC, next to Petrol, Diesel and Lubricant. HOBC deliveries have their own Receive HOBC page.
