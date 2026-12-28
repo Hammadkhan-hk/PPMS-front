@@ -20,7 +20,9 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 | Reopen a shift, void entries | Full | Yes, with a reason | No |
 | Cash, credit and lubricant sales | Full | Full | Add |
 | Fuel and lubricant receiving | Full | Full | Full, own site |
-| Expenses and transactions | Full | Full | Add expenses |
+| Expense page: expenses and credit parties | Full | Full | Add, while the shift is open |
+| Income page: customer ledger and amounts received | Full | Full | View own site, add amounts received |
+| Transactions | Full | Full | Add expenses, credit sales and customer payments |
 | Customers | Full | Full | View, add credit sales and payments |
 | Accounts and balances | Full | Full | View own site |
 | Non-fuel income | Full | Full | Add entries |
@@ -43,3 +45,4 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 Supabase checks who is signed in, and the database applies these rules to every read and every save (since 22 December 2026). Going around the app, for example with browser developer tools, does not get past them. The checks in `src/lib/api/permissions.ts` only decide what the screens show, so keep them matching the `access` and `saving` migrations.
 
 Anyone who can open the Supabase project itself can see and change everything, so keep that access to a few people.
+- A Site Manager can only be added to an organization that already has an active Admin. The form and the database both refuse it otherwise (27 December 2026).

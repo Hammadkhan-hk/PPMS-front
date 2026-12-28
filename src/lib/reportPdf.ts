@@ -2,10 +2,10 @@ import { jsPDF } from 'jspdf';
 import autoTable, { type CellInput, type RowInput } from 'jspdf-autotable';
 import { money, number, type Row } from './api/model';
 import { inEnglish } from './i18n';
-import { paymentLines } from './api/operations';
+import { cashLines } from './api/cash';
 import type { DailyReport } from './api/stockReport';
 import { drawNames, loadNameFont } from './pdfNames';
-import { formatDate, formatTime } from './utils';
+import { formatDate, formatTime, plural } from './utils';
 
 // The light theme's colours, since the PDF is a white page.
 const ink = '#142C30', muted = '#506461', line = '#d5e0dc', tint = '#e8f0ec', petrol = '#006C5C', gain = '#326442', loss = '#a13f35';
@@ -70,7 +70,7 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
   let y = Math.max(factLine, 40 + siteLines.length * 5.6) + 3;
 
   // Main figures
-  const figures: [string, string][] = [['Sales', money(report.total)], ['Expenses', money(report.expenses)], ['Sales less expenses', money(report.total - report.expenses)], ['Net cash after expenses', money(report.payment.cash.amount - report.expenses)], ['Fuel sold', number(report.volume) + ' L']];
+  const figures: [string, string][] = [['Income', money(report.total)], ['Expenses', money(report.expenses)], ['Credit parties', money(report.cash.credit)], ['Cash in hand', money(report.cash.inHand)], ['Fuel sold', number(report.volume) + ' L']];
   doc.setFillColor(tint).roundedRect(edge, y, width, 17, 1.6, 1.6, 'F');
   figures.forEach(([label, value], i) => {
     const x = edge + 4 + i * (width / figures.length), room = width / figures.length - 6;
@@ -130,28 +130,24 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
 
   section('Expenses', lines(Math.min(6, report.expenseRows.length + 1)));
   table({
-    head: [['Description', 'Paid from', 'Reference', right('Amount')]],
-    body: report.expenseRows.length ? report.expenseRows.map((e: Row): RowInput => [e.party || 'Expense', e.accountName, e.reference || '—', right(money(e.amount))]) : [[{ content: 'No expenses were recorded.', colSpan: 4 }]],
+    head: [['Description', 'Type of expense', 'Reference', right('Amount')]],
+    body: report.expenseRows.length ? report.expenseRows.map((e: Row): RowInput => [e.party || '—', e.category || 'Other', e.reference || '—', right(money(e.amount))]) : [[{ content: 'No expenses were recorded.', colSpan: 4 }]],
     foot: report.expenseRows.length > 1 ? [['Total expenses', '', '', right(money(report.expenses))]] : undefined,
   });
 
-  const { payment } = report;
-  if (payment.metered.litres > 0) {
-    const paid = paymentLines(payment);
-    section('How fuel was paid for', lines(paid.length + 2));
-    table({
-      head: [['Paid by', right('Litres'), right('Amount')]],
-      body: [...paid, { label: 'Less: expenses', litres: null, amount: report.expenses, sum: false }].map((line): RowInput => {
-        const style = line.sum ? { fontStyle: 'bold', fillColor: tint } : {};
-        return [{ content: line.label, styles: style as object }, right(line.litres == null ? '' : number(line.litres), style), right(money(line.amount), style)];
-      }),
-      foot: [['Net cash after expenses', '', right(money(payment.cash.amount - report.expenses))]],
-    });
-    if (payment.unsaved) {
-      write('No sales breakdown was saved, so this fuel counts as cash.', edge, y - 5, 8, muted);
-      y += 2;
-    }
-  }
+  section('Credit parties', lines(Math.min(6, report.creditRows.length + 1)));
+  table({
+    head: [['Customer', 'Product', right('Quantity'), right('Rate'), right('Amount')]],
+    body: report.creditRows.length ? report.creditRows.map((r: Row): RowInput => [r.customerName, r.productName, right(r.packs ? plural(r.packs, 'pack') : number(r.litres) + ' L'), right(money(r.rate)), right(money(r.amount))]) : [[{ content: 'Nobody bought on credit.', colSpan: 5 }]],
+    foot: report.creditRows.length > 1 ? [['Total on credit', '', '', '', right(money(report.cash.credit))]] : undefined,
+  });
+
+  const cash = cashLines(report.cash);
+  section('Cash in hand', lines(cash.length));
+  table({
+    body: cash.slice(0, -1).map((line): RowInput => [line.label, right(money(line.amount))]),
+    foot: [['Cash in hand', right(money(report.cash.inHand))]],
+  });
 
   const flow = report.money;
   section('Cash and bank', lines(6));
@@ -159,7 +155,7 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string) 
     body: [['Opening balance', right(money(flow.opening))], ['Money in', right(money(flow.moneyIn), { textColor: gain })], ['Money out', right(money(flow.moneyOut), { textColor: loss })],
       [{ content: 'Closing balance', styles: { fontStyle: 'bold', fillColor: tint } }, right(money(flow.closing), { fontStyle: 'bold', fillColor: tint })], ['Held in cash', right(money(flow.cash))], ['Held in bank', right(money(flow.bank))]],
   });
-  if (payment.cash.amount > 0) write('Cash from fuel is counted here once a Fuel Collection is recorded.', edge, y - 5, 8, muted);
+  if (report.fuelSales > 0) write('Cash from fuel is counted here once a Fuel Collection is recorded.', edge, y - 5, 8, muted);
 
   const pages = doc.getNumberOfPages(), made = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' });
   for (let i = 1; i <= pages; i++) {

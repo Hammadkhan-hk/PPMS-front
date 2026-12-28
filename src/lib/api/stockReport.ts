@@ -1,7 +1,7 @@
 import { liters, pumped, revenue, type Row } from './model';
 import { dashboardFigures, type DateRange } from './dashboard';
-import { salesByPayment } from './operations';
-import { businessDate, inReportRange } from './reportRange';
+import { creditPurchases } from './cash';
+import { businessDate, countingShift, inReportRange } from './reportRange';
 
 const sum = (rows: Row[], value: (r: Row) => number) => rows.reduce((total, r) => total + value(r), 0);
 /** Litres have three decimals. Rounding there removes the tiny errors computers make when adding. */
@@ -56,8 +56,8 @@ export function moneyFlow(db: Row, site: string, { from, to, shiftIds }: DateRan
   const began = shiftIds && db.shifts.filter((s: Row) => shiftIds.has(s.id)).map((s: Row) => String(s.start || '')).sort()[0];
   const startOf = new Map<string, string>(db.shifts.map((s: Row) => [s.id, String(s.start || '')]));
   const earlier = (r: Row) => {
-    const date = businessDate(db, r);
-    return r.status !== 'Void' && (!date || date < from || (!!shiftIds && date === from && !shiftIds.has(r.shift) && (startOf.get(r.shift) || '') < (began || '')));
+    const date = businessDate(db, r), shift = countingShift(db, r)!;
+    return r.status !== 'Void' && (!date || date < from || (!!shiftIds && date === from && !shiftIds.has(shift) && (startOf.get(shift) || '') < (began || '')));
   };
   const flow = { opening: sum(accounts, (a) => Number(a.opening) || 0), moneyIn: 0, moneyOut: 0, cash: sum(accounts.filter((a) => a.type === 'Cash'), (a) => Number(a.opening) || 0) };
   const move = (r: Row, account: string | undefined, amount: number, inside = false) => {
@@ -71,7 +71,7 @@ export function moneyFlow(db: Row, site: string, { from, to, shiftIds }: DateRan
     else flow.moneyOut -= amount;
   };
   for (const t of db.transactions) {
-    if (['Expense', 'Fuel Stock Receipt', 'Supplier Payment'].includes(t.type)) move(t, t.account, -t.amount);
+    if (['Fuel Stock Receipt', 'Supplier Payment'].includes(t.type)) move(t, t.account, -t.amount);
     if (['Customer Payment', 'Fuel Collection', 'Adjustment'].includes(t.type)) move(t, t.account, t.amount);
     if (t.type === 'Transfer') {
       const inside = types.has(t.account) && types.has(t.destination);
@@ -94,17 +94,16 @@ export function dailyReport(db: Row, site: string, date: string, shiftId?: strin
   const day: Row[] = db.shifts.filter((s: Row) => s.site === site && s.date === date).reverse();
   const shifts = day.filter((s) => !shiftId || s.id === shiftId);
   const range = { from: date, to: date, shiftIds: new Set<string>(shifts.map((s) => s.id)) };
-  const { total, volume, salesLines, transactions, expenses } = dashboardFigures(db, site, range);
-  const accountName = (id: string) => db.accounts.find((a: Row) => a.id === id)?.name || '—';
+  const { total, volume, salesLines, transactions, expenses, cash } = dashboardFigures(db, site, range);
   const stock = stockRows(db, site, range), measured = stock.filter((t) => t.variance != null);
   return {
-    site, date, day, shifts, stock, total, volume, salesLines, expenses,
+    site, date, day, shifts, stock, total, volume, salesLines, expenses, cash,
     open: shifts.some((s) => s.status === 'Open'),
     managers: [...new Set(shifts.map((s) => s.manager).filter(Boolean))].join(', ') || '—',
     totals: { opening: litres(sum(stock, (t) => t.opening)), received: litres(sum(stock, (t) => t.received)), sold: litres(sum(stock, (t) => t.sold)), closing: litres(sum(stock, (t) => t.closing)), variance: measured.length ? litres(sum(measured, (t) => t.variance!)) : null },
     fuelSales: sum(stock.flatMap((t) => t.meters), (m) => m.amount),
-    expenseRows: transactions.filter((t) => t.type === 'Expense').map((t) => ({ ...t, accountName: accountName(t.account) }) as Row),
-    payment: salesByPayment(db, range.shiftIds),
+    expenseRows: transactions.filter((t) => t.type === 'Expense'),
+    creditRows: creditPurchases(db).filter((r) => inReportRange(db, r, site, range.from, range.to, range.shiftIds)),
     money: moneyFlow(db, site, range),
   };
 }

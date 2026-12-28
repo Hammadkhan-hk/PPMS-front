@@ -4,7 +4,7 @@ import { hasHistory } from '@/lib/api/operations';
 import { Badge, Details, FormError, PageHeading } from '@/components/ui/Display';
 import { Drawer } from '@/components/ui/Drawer';
 import { Select } from '@/components/ui/Select';
-import type { OpsProps } from './ShiftSales';
+import type { OpsProps } from './siteTools';
 import { Row } from '@/lib/api/model';
 import { t } from '@/lib/i18n';
 

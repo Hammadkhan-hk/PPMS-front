@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Eye,Plus} from 'lucide-react';
 import {Row} from '@/lib/api/model';
-import type {OpsProps} from './ShiftSales';
+import type {OpsProps} from './siteTools';
 import {fuelKind,fuelReceiptAmounts} from '@/lib/api/operations';
 import {formatDate} from '@/lib/utils';
 import {Details,FormError,PageHeading} from '@/components/ui/Display';

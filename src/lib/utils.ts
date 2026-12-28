@@ -26,6 +26,9 @@ export function formatDate(date?: string) {
 /** The same without the year, such as '21 Dec'. */
 export const formatDay = (date: string) => { const day = new Date(date + 'T12:00'); return inWords(day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), day.getMonth()); };
 
+/** '2026-12' becomes 'December 2026'. */
+export const formatMonth = (month: string) => { const day = new Date(month + '-01T12:00'); return inWords(day.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), day.getMonth()); };
+
 /** The time of day at the station, such as '07:05'. */
 export const formatTime = (at?: string) => (at ? new Date(at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' }) : '—');
 

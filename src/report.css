@@ -286,6 +286,8 @@
   color: var(--text)
 }
 
+.ledger-total { padding-top: 16px }
+
 .report-sheet .money-strip {
   border: 1px solid var(--border);
   border-radius: 6px

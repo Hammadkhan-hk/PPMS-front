@@ -1,14 +1,15 @@
-import { ArrowLeftRight, ArrowRight, Building2, CalendarDays, ChevronRight, FileText, Fuel, Plus, Users, Wallet } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, CalendarDays, ChevronRight, FileText, Fuel, HandCoins, Plus, Receipt, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { dashboardFigures } from '@/lib/api/dashboard';
 import { liters, money, number, revenue, type Row } from '@/lib/api/model';
 import { lastOperatingDay } from '@/lib/api/operations';
 import { moneyFlow, stockRows } from '@/lib/api/stockReport';
-import { isManager } from '@/lib/api/permissions';
-import { formatDate, formatRange, plural } from '@/lib/utils';
+import { canOpen, isManager } from '@/lib/api/permissions';
+import { formatDate, formatRange } from '@/lib/utils';
 import { DataTable, PageHeading, Stats } from '@/components/ui/Display';
 import { PageView } from '@/components/ui/PageContent';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { FuelSalesChart, RevenueBreakdown, SalesByProduct } from '../Charts';
+import { CashLines } from '../CashLines';
 import { DashboardReport } from '../DashboardReportView';
 import { DeleteRequests } from '../ShiftDeletion';
 import { MoneyStrip, StockTable } from '../StockSummary';
@@ -47,22 +48,28 @@ export function DashboardPage({ page, period, setPeriod, range, openSite }: Prop
 function Figures({ page, dates, label, openSite }: { page: PageProps; dates: { from: string; to: string; shiftIds?: Set<string> }; label: string } & Pick<Props, 'openSite'>) {
   const { db, site, account, go } = page;
   const figures = dashboardFigures(db, site, dates);
-  const asOf = t('On {0}', formatDate(dates.to));
   return <>
     <Stats items={[
-      { label: 'Sales', value: <RollingFigure text={money(figures.total)} />, icon: Wallet, note: label },
+      { label: 'Income', value: <RollingFigure text={money(figures.total)} />, icon: Wallet, note: t('Total sale, {0}', label) },
+      { label: 'Expenses', value: <RollingFigure text={money(figures.expenses)} />, icon: Receipt, note: label },
+      { label: 'Credit parties', value: <RollingFigure text={money(figures.cash.credit)} />, icon: ShoppingBag, note: 'Bought on credit' },
+      { label: 'Cash in hand', value: <RollingFigure text={money(figures.cash.inHand)} />, icon: HandCoins, note: label },
+    ]} />
+    <Stats items={[
       { label: 'Fuel sold', value: <><RollingFigure text={number(figures.volume)} /> <small>{t('L')}</small></>, icon: Fuel, note: 'Without testing' },
-      { label: 'Cash and bank', value: <RollingFigure text={money(figures.funds)} />, icon: Building2, note: asOf },
-      { label: 'Customers owe', value: <RollingFigure text={money(figures.credit)} />, icon: Users, note: asOf },
+      { label: 'Customers owe', value: <RollingFigure text={money(figures.credit)} />, icon: Users, note: t('On {0}', formatDate(dates.to)) },
     ]} />
     <SalesByProduct lines={figures.salesLines} total={figures.total} />
+    <section className="panel section-gap cash-panel" aria-label={t('Cash in hand')}>
+      <div className="panel-head"><div><h2>{t('Cash in hand')}</h2><p>{t('Income less everything that did not stay in the drawer')}</p></div>{canOpen(account, 'Expense') && <button className="button" onClick={() => go('Expense')}>{t('Open expenses')}</button>}</div>
+      <div className="payment-lines"><CashLines cash={figures.cash} /></div>
+    </section>
     <section className="panel stock-panel" aria-label={t('Tank stock')}>
       <div className="panel-head"><div><h2>{t('Tank stock')}</h2><p>{t('Litres at the start and end of {0}', label)}</p></div><button className="button" onClick={() => go('Daily Report')}><FileText size={17} />{t('View daily report')}</button></div>
       <StockTable db={db} rows={stockRows(db, site, dates)} showSite={site === 'All Sites'} />
       <MoneyStrip flow={moneyFlow(db, site, dates)} />
     </section>
     <div className="chart-row"><FuelSalesChart db={db} meters={figures.meters} /><RevenueBreakdown mix={figures.mix} total={figures.total} /></div>
-    <div className="mini-summary"><span>{plural(figures.expenseCount, 'expense')} <b>{money(figures.expenses)}</b></span><span>{t('Sales less expenses, before fuel cost')}{' '}<b>{money(figures.total - figures.expenses)}</b></span></div>
     <DashboardReport db={db} site={site} from={dates.from} to={dates.to} shiftIds={dates.shiftIds} />
     {!isManager(account) && <div className="dashboard-second">
       <section className="panel">

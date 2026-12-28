@@ -75,8 +75,7 @@ input,
 select,
 textarea,
 .search-box input,
-input[type=date],
-.ops-summary input {
+input[type=date] {
     font-size: var(--text-body);
     min-height: 2.75rem
 }
@@ -231,7 +230,6 @@ footer,
 }
 
 th,
-.ops-summary th,
 .dashboard-report th,
 .dashboard-report .meter-summary-table th {
     font-size: var(--text-label);
@@ -240,20 +238,11 @@ th,
 }
 
 td,
-.ops-summary td,
 .dashboard-report td,
 .dashboard-report tfoot,
 .dashboard-report .meter-summary-table td {
     font-size: var(--text-body);
     line-height: 1.5
-}
-
-.ops-summary td strong {
-    font-size: inherit
-}
-
-.ops-summary th small {
-    font-size: var(--text-meta)
 }
 
 /* Allow the same readable scale to reflow rather than shrinking text on mobile. */
@@ -345,16 +334,6 @@ input[type=radio] {
     .drawer-footer .button {
         flex: 1
     }
-}
-
-.shift-expenses-heading p,
-.expense-detail-row p,
-.expense-empty {
-    font-size: var(--text-meta)
-}
-
-.expense-disclosure summary {
-    font-size: var(--text-label)
 }
 
 .logout-dialog h2 {

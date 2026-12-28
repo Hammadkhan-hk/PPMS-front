@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Building2, Check, CheckCheck, Droplets, Eye, Fuel, History, ListChecks, Package, Pencil, Plus, Receipt, Trash2, Users, Wallet } from 'lucide-react';
 import { liters, money, number, outstanding, revenue, type Row } from '@/lib/api/model';
-import { closedLate, fuelSales, salesByPayment, shiftOrder, tankLevels } from '@/lib/api/operations';
+import { cashInHand } from '@/lib/api/cash';
+import { closedLate, fuelSales, shiftOrder, tankLevels } from '@/lib/api/operations';
 import { canUse, isManager, isSuperAdmin } from '@/lib/api/permissions';
 import { formatDate, formatMoment } from '@/lib/utils';
 import { Badge, DataTable, Details, PageHeading, Stats } from '@/components/ui/Display';
 import { PageView } from '@/components/ui/PageContent';
 import { Swap } from '@/components/ui/Swap';
 import { Tabs } from '@/components/ui/Tabs';
-import { PaymentLines } from '../PaymentLines';
+import { CashLines } from '../CashLines';
 import { ReadingsSheet } from '../ReadingsSheet';
 import { DeleteRequests, DeleteShiftButton } from '../ShiftDeletion';
 import { AddButton, ExportButton, FilterBar, GainLoss, listed, nameOf, RowActions, status, total, TwoLines, type PageProps } from './shared';
@@ -149,7 +150,7 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
   const deleted = shift.status === 'Deleted';
   const db: Row = deleted ? { ...page.db, ...page.db.deleted } : page.db;
   const inShift = (table: string): Row[] => db[table].filter((r: Row) => r.shift === shift.id && r.status !== 'Void');
-  const meters = inShift('meters'), payment = salesByPayment(db, new Set([shift.id])), expenses = total(inShift('transactions').filter((r) => r.type === 'Expense'), (r) => r.amount);
+  const meters = inShift('meters'), cash = cashInHand(db, shift.site, { from: shift.date, to: shift.date, shiftIds: new Set([shift.id]) });
   return <>
     <button className="text-button" onClick={back}><ArrowLeft size={16} />{t('Back to shift history')}</button>
     <PageHeading title={t('Shift report, {0}', formatDate(shift.date))} note={shift.site}>
@@ -161,8 +162,8 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
     {deleted && <div className="info-box"><Trash2 size={20} /><p>{t('Deleted by {0} on {1}. {2} These figures are not in any balance, stock or report.', shift.deletedBy || t('an admin'), formatMoment(shift.deletedAt), shift.deleteReason ? t('Reason: {0}', shift.deleteReason) : t('No reason given.'))}</p></div>}
     <Stats items={[
       { label: 'Fuel sales', value: money(total(meters, revenue)), icon: Fuel },
-      { label: 'Expenses', value: money(expenses), icon: Receipt },
-      { label: 'Net cash after expenses', value: money(payment.cash.amount - expenses), icon: Wallet, note: 'Fuel cash less expenses' },
+      { label: 'Expenses', value: money(cash.expenses), icon: Receipt },
+      { label: 'Cash in hand', value: money(cash.inHand), icon: Wallet },
       { label: 'Net litres', value: number(total(meters, liters)), icon: Droplets },
     ]} />
     <Stats items={[
@@ -173,9 +174,9 @@ function ShiftReport({ page, shift, back }: { page: PageProps; shift: Row; back:
       <DataTable headers={['Nozzle', 'Fuel', 'Opening', 'Closing', 'Testing', 'Net litres', 'Rate', 'Revenue', 'Entered on']} empty="No readings in this shift."
         rows={meters.map((m) => ({ key: m.id, cells: [nameOf(db.nozzles, m.nozzle), nameOf(db.products, m.product), number(m.opening), number(m.closing), number(m.testing), number(liters(m)), money(m.rate), money(revenue(m)), entered(m)] }))} />
     </section>
-    {payment.metered.litres > 0 && <section className="panel section-gap" aria-label={t('How fuel was paid for')}><div className="panel-head"><h2>{t('How fuel was paid for')}</h2></div>
-      <div className="payment-lines"><PaymentLines sales={payment} expenses={expenses} /></div>
-    </section>}
+    <section className="panel section-gap" aria-label={t('Cash in hand')}><div className="panel-head"><h2>{t('Cash in hand')}</h2></div>
+      <div className="payment-lines"><CashLines cash={cash} /></div>
+    </section>
     <section className="panel section-gap"><div className="panel-head"><h2>{t('Transactions')}</h2></div>
       <DataTable headers={['Type', 'Party', 'Reference', 'Amount', 'Entered on']} empty="No transactions in this shift." rows={inShift('transactions').map((entry) => ({ key: entry.id, cells: [t(entry.type), entry.party || '—', entry.reference, money(entry.amount), entered(entry)] }))} />
     </section>

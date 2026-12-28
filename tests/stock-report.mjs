@@ -47,10 +47,10 @@ assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.cl
 // Second shift only, then the whole day. The first shift is part of the second one's opening balance.
 r = dailyReport(db, 'A', day, 's2');
 assert.deepEqual([r.stock[0].opening, r.stock[0].received, r.stock[0].sold, r.stock[0].variance, r.stock[0].dipMm], [13153, 500, 110.1, -42.9, 1500]);
-assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.closing, r.money.cash, r.money.bank], [6207, 20, 55, 6172, 870, 5302], 'a transfer between own accounts is neither in nor out');
+assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.closing, r.money.cash, r.money.bank], [6207, 20, 5, 6222, 920, 5302], 'a transfer between own accounts is neither in nor out, and an expense comes off the sale, not an account');
 r = dailyReport(db, 'A', day);
 assert.deepEqual([r.shifts.length, r.stock[0].opening, r.stock[0].closing, r.stock[0].variance, r.totals.variance, r.managers], [2, 13791, 13500, 10.1, -9.9, 'Nazar, Ali']);
-assert.deepEqual([r.expenses, r.expenseRows.length, r.expenseRows[0].accountName], [50, 1, 'Till']);
+assert.deepEqual([r.expenses, r.expenseRows.length, r.cash.inHand], [50, 1, r.total - 50 - 10]);
 assert.ok(Math.abs(r.fuelSales - (643 * 303.72 + 100 * 303.72 + 10.1 * 310)) < 1e-6, 'recorded rates');
 
 // An open shift shows the stock there should be, and keeps the gain or loss of the days already measured.

@@ -12,7 +12,7 @@ import { ltr, signed, t } from '@/lib/i18n';
 const hidden = new Set(['id', 'organizationId', 'final', 'manager', 'stockBySite', 'notes', 'delivery', 'billed']);
 const labels: Record<string, string> = {
   qty: 'Quantity', party: 'Party', businessDate: 'Business date', limit: 'Credit limit', terms: 'Days to pay', due: 'Due', rent: 'Monthly rent',
-  voidReason: 'Void reason', destination: 'Moved to', opening: 'Opening', number: 'Account number', start: 'Starts', end: 'Ends', createdAt: 'Entered on', updatedAt: 'Last changed on',
+  voidReason: 'Void reason', receivedOn: 'Received on', destination: 'Moved to', opening: 'Opening', number: 'Account number', start: 'Starts', end: 'Ends', createdAt: 'Entered on', updatedAt: 'Last changed on',
 };
 /** Fields that hold another record's id, and where to find its name. */
 const links: Record<string, string> = { product: 'products', tank: 'tanks', nozzle: 'nozzles', account: 'accounts', destination: 'accounts', customer: 'customers', facility: 'facilities' };
@@ -64,7 +64,7 @@ export function LedgerDialog({ db, row, onClose }: { db: Row; row: Row; onClose:
   const live = (rows: Row[]) => rows.filter((r) => r.status !== 'Void');
   const entry = (r: Row, type: string, amount: number) => ({ key: r.id + type, date: r.date || '', type, amount });
   const entries = [
-    ...live(db.transactions).filter((tx) => tx.account === row.id).map((tx) => entry(tx, tx.type, ['Customer Payment', 'Fuel Collection', 'Adjustment'].includes(tx.type) ? tx.amount : -tx.amount)),
+    ...live(db.transactions).filter((tx) => tx.account === row.id && tx.type !== 'Expense').map((tx) => entry(tx, tx.type, ['Customer Payment', 'Fuel Collection', 'Adjustment'].includes(tx.type) ? tx.amount : -tx.amount)),
     ...live(db.transactions).filter((tx) => tx.type === 'Transfer' && tx.destination === row.id).map((tx) => entry(tx, 'Transfer in', tx.amount)),
     ...live(db.sales).filter((r) => r.account === row.id).map((r) => entry(r, 'Lubricant sale', r.qty * r.rate)),
     ...live(db.rentPayments).filter((r) => r.account === row.id).map((r) => entry(r, 'Rent', r.amount)),
@@ -79,7 +79,7 @@ export function LedgerDialog({ db, row, onClose }: { db: Row; row: Row; onClose:
   );
 }
 
-/** Sites with no account to pay from, unpaid rent, tanks that need fuel, for managers and Admins shifts that should have closed and, for an Admin, requests to delete a shift, at the sites on screen. */
+/** Sites with no account to put payments in, unpaid rent, tanks that need fuel, for managers and Admins shifts that should have closed and, for an Admin, requests to delete a shift, at the sites on screen. */
 export function siteAlerts(db: Row, site: string, account: Row) {
   const here = (r: Row) => site === 'All Sites' || r.site === site;
   return {
@@ -98,8 +98,8 @@ export function AlertsDialog({ db, site, account, go, onClose }: { db: Row; site
       <div className="drawer-body">
         {!noAccount.length && !unpaidRent.length && !lowTanks.length && !lateShifts.length && !deleteRequests.length && <p>{t('Nothing needs your attention.')}</p>}
         {noAccount.map((s) => <div className="info-box" key={s.site}><Wallet size={20} /><p>{isManager(account)
-          ? t('{0} has no cash or bank account, so expenses cannot be saved. Ask your admin to add one.', s.site)
-          : <>{t('{0} has no cash or bank account, so its manager cannot save expenses. Add one.', s.site)}{' '}<button className="text-button" onClick={() => go('Accounts')}>{t('Open Accounts')}</button></>}</p></div>)}
+          ? t('{0} has no cash or bank account, so customer payments cannot be saved. Ask your admin to add one.', s.site)
+          : <>{t('{0} has no cash or bank account, so its manager cannot save customer payments. Add one.', s.site)}{' '}<button className="text-button" onClick={() => go('Accounts')}>{t('Open Accounts')}</button></>}</p></div>)}
         {lateShifts.map((s) => <div className="info-box" key={s.id}><CalendarClock size={20} /><p>{t('The shift for {0} at {1} is still open. It should have closed on {2}.', formatDate(s.date), s.site, formatMoment(shiftDue(db, s)))}{' '}<button className="text-button" onClick={() => go('Nozzle & Meter Readings')}>{t('Open meter readings')}</button></p></div>)}
         {deleteRequests.map((r) => <div className="info-box" key={r.id}><Trash2 size={20} /><p>{t('{0} asks to delete the shift for {1} at {2}.{3}', r.by || t('The manager'), formatDate(r.date), r.site, r.reason && ' ' + t('Reason: {0}', r.reason))}{' '}<button className="text-button" onClick={() => go('Shift History')}>{t('Open Shift History')}</button></p></div>)}
         {lowTanks.map((tank) => <div className="info-box" key={tank.id}><Droplets size={20} /><p>{t('{0} at {1} is down to {2} L, below 30% of its capacity.', tank.name, tank.site, number(tankLevels(db, tank).expected))}</p></div>)}

@@ -19,7 +19,8 @@ export function fuelColor(db: Row, id: string): string {
   return productColors.fuels[fuels.findIndex((p: Row) => p.id === id)] || 'var(--muted)';
 }
 
-const moneyOut = ['Expense', 'Fuel Stock Receipt', 'Supplier Payment', 'Transfer'];
+// An expense comes off the sale, so it never changes an account.
+const moneyOut = ['Fuel Stock Receipt', 'Supplier Payment', 'Transfer'];
 const moneyIn = ['Customer Payment', 'Fuel Collection', 'Adjustment'];
 const live = (rows: Row[]) => rows.filter((r) => r.status !== 'Void');
 

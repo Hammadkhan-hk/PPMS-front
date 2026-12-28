@@ -533,6 +533,14 @@ strong {
   }
 }
 
+.stats:has(>:last-child:nth-child(2)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+}
+
+.stats:has(+.stats) {
+  margin-bottom: 16px
+}
+
 .stat {
   container-type: inline-size;
   background: #fff;
@@ -1300,7 +1308,8 @@ dd {
   overflow-wrap: anywhere
 }
 
-section+section.section-gap {
+section+section.section-gap,
+.panel+div>.stats:first-child {
   margin-top: 22px
 }
 
@@ -2646,65 +2655,6 @@ dialog.tank-form-drawer {
   }
 }
 
-.ops-summary th,
-.ops-summary td {
-  text-align: end;
-  vertical-align: middle;
-  line-height: 1.45;
-  color: var(--text);
-  letter-spacing: normal
-}
-
-.ops-summary th {
-  font-weight: 600
-}
-
-.ops-summary td strong {
-  font-weight: 700
-}
-
-.ops-summary th:first-child {
-  text-align: start;
-  min-width: 150px
-}
-
-.ops-summary input {
-  width: 8em;
-  line-height: 1.4;
-  padding: 8px;
-  text-align: end;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px
-}
-
-.ops-controls {
-  flex-wrap: wrap;
-  gap: 16px
-}
-
-.ops-controls .field {
-  margin: 0;
-  min-width: 160px
-}
-
-.ops-summary th small {
-  display: block;
-  line-height: 1.45;
-  text-transform: none;
-  font-weight: 400;
-  margin-top: 4px
-}
-
-.last-shifts summary {
-  cursor: pointer
-}
-
-.last-shifts div {
-  margin-top: 6px
-}
-
 @font-face {
   font-family: "Open Sans";
   src: url("/brand/fonts/OpenSans-Regular.ttf") format("truetype");
@@ -3272,119 +3222,7 @@ td {
 .table-scroll tfoot td {
   border-top: 2px solid var(--border);
   white-space: nowrap;
-  padding: 18px
-}
-
-.shift-expenses {
-  margin: 24px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px
-}
-
-.shift-expenses-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 16px
-}
-
-.shift-expenses-heading p {
-  margin-top: 6px
-}
-
-.expense-disclosure {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden
-}
-
-.expense-disclosure summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px;
-  cursor: pointer;
-  background: var(--raised)
-}
-
-.expense-disclosure summary::-webkit-details-marker {
-  display: none
-}
-
-.expense-disclosure summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -3px
-}
-
-.expense-disclosure-label,
-.expense-disclosure-total {
-  display: flex;
-  align-items: center;
-  gap: 10px
-}
-
-.expense-disclosure-total {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums
-}
-
-.expense-disclosure[open] .expense-disclosure-total svg {
-  transform: rotate(180deg)
-}
-
-.expense-detail-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 18px 16px;
-  border-top: 1px solid var(--border)
-}
-
-.expense-detail-row>div {
-  min-width: 0;
-  overflow-wrap: anywhere
-}
-
-.expense-detail-row p {
-  margin-top: 5px
-}
-
-.expense-detail-amount {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums
-}
-
-.cash-settlement {
-  margin: 0 24px 0;
-  padding: 20px;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: 12px
-}
-
-.cash-settlement dl {
-  margin: 12px 0
-}
-
-.cash-settlement dl>div {
-  gap: 20px;
-  padding: 12px 0
-}
-
-.cash-settlement dd {
-  text-align: end;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums
-}
-
-.settlement-net {
-  border-top: 2px solid var(--border);
-  font-weight: 600
+  padding-block: 18px
 }
 
 .logout-dialog {
@@ -3425,28 +3263,6 @@ td {
 }
 
 @media(max-width:600px) {
-  .shift-expenses {
-    margin: 16px;
-    padding: 16px
-  }
-
-  .cash-settlement {
-    margin: 0 16px;
-    padding: 16px
-  }
-
-  .expense-detail-row {
-    flex-wrap: wrap;
-    gap: 10px
-  }
-
-  .expense-disclosure summary {
-    flex-wrap: wrap
-  }
-
-  .cash-settlement dl>div {
-    flex-wrap: wrap
-  }
 
   .logout-dialog {
     padding: 24px

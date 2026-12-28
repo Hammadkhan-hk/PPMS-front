@@ -9,11 +9,19 @@ export function presetRange(period: string, today: string, from: string, to: str
   return { from: start, to: period === 'Yesterday' ? start : today };
 }
 
-export const businessDate = (db: Row, r: Row): string =>
-  db.shifts.find((s: Row) => s.id === (r.shift || r.id))?.date || r.businessDate || r.date || '';
+const shiftDay = (db: Row, id: string): string | undefined => db.shifts.find((s: Row) => s.id === id)?.date;
+/** The day an entry counts for: its shift's day or, for a customer payment, the day the money came in. */
+export const businessDate = (db: Row, r: Row): string => r.receivedOn || shiftDay(db, r.shift || r.id) || r.businessDate || r.date || '';
+/** The shift an entry counts for. A payment dated to another day than the shift it was typed in belongs to the last shift of that day, if there is one. */
+export function countingShift(db: Row, r: Row): string | undefined {
+  const own = r.shift || r.id;
+  if (!r.receivedOn || shiftDay(db, own) === r.receivedOn) return own;
+  // Shifts arrive newest first.
+  return db.shifts.find((s: Row) => s.site === r.site && s.date === r.receivedOn)?.id;
+}
 
 export function inReportRange(db: Row, r: Row, site: string, from: string, to: string, ids?: Set<string>) {
   const date = businessDate(db, r);
   return !!from && !!to && from <= to && r.status !== 'Void' && (site === 'All Sites' || r.site === site)
-    && (!ids || ids.has(r.shift || r.id)) && date >= from && date <= to;
+    && (!ids || ids.has(countingShift(db, r)!)) && date >= from && date <= to;
 }

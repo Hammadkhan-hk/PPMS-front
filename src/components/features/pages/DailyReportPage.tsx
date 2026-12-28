@@ -3,11 +3,11 @@ import { ChevronLeft, ChevronRight, Download, MapPin } from 'lucide-react';
 import { money, number, type Row } from '@/lib/api/model';
 import { isManager } from '@/lib/api/permissions';
 import { dailyReport, reportDays, type DailyReport } from '@/lib/api/stockReport';
-import { formatDate, formatTime, today } from '@/lib/utils';
+import { formatDate, formatTime, plural, today } from '@/lib/utils';
 import { Badge, PageHeading } from '@/components/ui/Display';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { Select } from '@/components/ui/Select';
-import { PaymentLines } from '../PaymentLines';
+import { CashLines } from '../CashLines';
 import { MoneyStrip, StockTable } from '../StockSummary';
 import type { PageProps } from './shared';
 import { inEnglish, t } from '@/lib/i18n';
@@ -75,10 +75,10 @@ function Sheet({ db, report }: { db: Row; report: DailyReport }) {
       {report.open && <p className="sheet-note" role="status">{t('This shift is still open, so the figures can change until it is closed.')}</p>}
 
       <div className="sheet-totals">
-        <div><span>{t('Sales')}</span><strong><RollingFigure text={money(report.total)} /></strong></div>
+        <div><span>{t('Income')}</span><strong><RollingFigure text={money(report.total)} /></strong><small>{t('Total sale')}</small></div>
         <div><span>{t('Expenses')}</span><strong><RollingFigure text={money(report.expenses)} /></strong></div>
-        <div><span>{t('Sales less expenses')}</span><strong><RollingFigure text={money(report.total - report.expenses)} /></strong><small>{t('Before fuel cost')}</small></div>
-        <div><span>{t('Net cash after expenses')}</span><strong><RollingFigure text={money(report.payment.cash.amount - report.expenses)} /></strong><small>{t('Fuel cash less expenses')}</small></div>
+        <div><span>{t('Credit parties')}</span><strong><RollingFigure text={money(report.cash.credit)} /></strong></div>
+        <div><span>{t('Cash in hand')}</span><strong><RollingFigure text={money(report.cash.inHand)} /></strong></div>
         <div><span>{t('Fuel sold')}</span><strong><RollingFigure text={number(report.volume)} />{' '}{t('L')}</strong><small>{t('Without testing')}</small></div>
       </div>
 
@@ -103,14 +103,22 @@ function Sheet({ db, report }: { db: Row; report: DailyReport }) {
         </section>
         <section aria-label={t('Expenses')}><h3>{t('Expenses')}</h3>
           {report.expenseRows.length
-            ? <dl className="sheet-lines">{report.expenseRows.map((e) => <div key={e.id}><dt>{e.party || t('Expense')}<small>{[e.accountName, e.reference].filter(Boolean).join(', ')}</small></dt><dd>{money(e.amount)}</dd></div>)}
+            ? <dl className="sheet-lines">{report.expenseRows.map((e) => <div key={e.id}><dt>{e.party || t(e.category || 'Other')}<small>{[e.party && t(e.category || 'Other'), e.reference].filter(Boolean).join(', ')}</small></dt><dd>{money(e.amount)}</dd></div>)}
               <div className="sheet-sum"><dt>{t('Total expenses')}</dt><dd>{money(report.expenses)}</dd></div></dl>
             : <p className="sheet-none">{t('No expenses were recorded.')}</p>}
         </section>
       </div>
-      {report.payment.metered.litres > 0 && <section aria-label={t('How fuel was paid for')}><h3>{t('How fuel was paid for')}</h3><PaymentLines sales={report.payment} expenses={report.expenses} /></section>}
+      <div className="sheet-pair">
+        <section aria-label={t('Credit parties')}><h3>{t('Credit parties')}</h3>
+          {report.creditRows.length
+            ? <dl className="sheet-lines">{report.creditRows.map((r) => <div key={r.id}><dt>{r.customerName}<small>{r.productName}, {r.packs ? plural(r.packs, 'pack') : t('{0} L', number(r.litres))}</small></dt><dd>{money(r.amount)}</dd></div>)}
+              <div className="sheet-sum"><dt>{t('Total on credit')}</dt><dd>{money(report.cash.credit)}</dd></div></dl>
+            : <p className="sheet-none">{t('Nobody bought on credit.')}</p>}
+        </section>
+        <section aria-label={t('Cash in hand')}><h3>{t('Cash in hand')}</h3><CashLines cash={report.cash} /></section>
+      </div>
       <section aria-label={t('Cash and bank')}><h3>{t('Cash and bank')}</h3><MoneyStrip flow={report.money} />
-        {report.payment.cash.amount > 0 && <p className="sheet-none sheet-after">{t('Cash from fuel is counted here once a Fuel Collection is recorded.')}</p>}</section>
+        {report.fuelSales > 0 && <p className="sheet-none sheet-after">{t('Cash from fuel is counted here once a Fuel Collection is recorded.')}</p>}</section>
     </article>
   );
 }

@@ -1,5 +1,14 @@
 # PPMS change history
 
+## 2026-12-28 — Expense and Income pages, cash in hand
+Needs the database migration `20261227235429_expense_and_income.sql`, applied before the app goes live.
+- Expenses come off the sale only. The form no longer asks for an account, and no expense changes an account's balance, including those saved before.
+- Cash and Credit Sales is now Expense, with sales by product and two tables: expenses with a type, and credit parties. The litres table with own use, cards and testing is gone, and closing a shift no longer needs it.
+- Credit can be added by product and litres, without choosing a meter reading, or by packs for lubricants.
+- New Income page: each customer's month by day, with amounts received, subtotals and what is still to pay. A payment can be dated to any day up to today.
+- Dashboard, shift report, daily report and PDF show income (total sale) and cash in hand, with the lines it is made of. Cash received from customers raises it on the day it was received; money received into a bank account does not.
+- A site manager cannot be added before the organization has an active admin.
+
 ## 2026-12-26 — Expenses and sales breakdown after a shift closes, testing litres and tank stock
 Needs the database migration `20261226153635_testing_leaves_the_tank.sql`, applied before the app goes live.
 - The closed shift's report has cards for expenses and net cash after expenses. The daily report and its PDF show net cash after expenses at the top. It is the same figure as on Cash and Credit Sales.

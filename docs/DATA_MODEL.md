@@ -49,7 +49,10 @@ These are views, never stored: `account_balances`, `customer_balances`, `supplie
 - Records are filtered by their shift's business date, both ends included. Last day also limits them to the chosen closed shifts.
 - For each nozzle and product, the report takes the first opening and last closing meter in shift and rate order, and adds up litres and revenue at the recorded rates. It never uses today's price for past sales.
 - Balances and receivables are totals up to the end date, including opening balances. Records without a creation date in the report are treated as opening records.
-- Fuel meter revenue and litre splits are not bank receipts. Money enters an account only when someone records it.
+- An expense has a `category` and no account, and `account_balances` leaves expenses out, older ones with an account too.
+- `received_on` on a customer payment is the day the money came in. Reports use it instead of the shift's day.
+- `shift_sales_splits` is no longer filled in by the app and does not hold up closing a shift.
+- Fuel meter revenue is not a bank receipt. Money enters an account only when someone records it.
 
 ## Known limits
 - The workspace carries all of an organization's records each time. Several years of data will need paging.

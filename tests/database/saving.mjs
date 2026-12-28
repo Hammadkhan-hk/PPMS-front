@@ -37,6 +37,12 @@ await ok(SUPER, 'add site', 'Site', { organizationId: A, site: 'South', address:
 await no(SUPER, 'same site name', 'Site', { organizationId: A, site: 'south' }, /already exists/);
 const person = async (name, role, org, site) => { const id = await login(name + '@x.pk'); await ok(SUPER, 'add ' + name, 'User', { newId: id, name, role, organizationId: org, site, phone: '1' }); return id; };
 const ADMIN = await person('admin', 'Portal Admin', A), M1 = await person('m1', 'Operation Manager', A, 'North'), M2 = await person('m2', 'Operation Manager', A, 'South'), ADMINB = await person('adminb', 'Portal Admin', B);
+{ const alone = await ok(SUPER, 'organization with nobody in it', 'Organization', { name: 'Empty', siteName: 'Only' }), early = { name: 'x', role: 'Operation Manager', organizationId: alone, site: 'Only' };
+  await no(SUPER, 'a manager before an admin', 'User', { newId: await login('early@x.pk'), ...early }, /Add an admin first/);
+  const chief = await person('chief', 'Portal Admin', alone);
+  await ok(SUPER, 'that admin off', 'Status', { table: 'users', row: chief, active: false }); await no(SUPER, 'a manager while the only admin is off', 'User', { newId: await login('early2@x.pk'), ...early }, /Add an admin first/);
+  await ok(SUPER, 'that admin on', 'Status', { table: 'users', row: chief, active: true }); await person('late', 'Operation Manager', alone, 'Only');
+  await ok(SUPER, 'and that organization off', 'Status', { table: 'organizations', row: alone, active: false }); }
 await no(SUPER, 'manager without site', 'User', { newId: uuid(), name: 'x', role: 'Operation Manager', organizationId: A }, /Choose a site/);
 await no(SUPER, 'user with no sign-in', 'User', { newId: uuid(), name: 'x', role: 'Portal Admin', organizationId: A }, /was not made/);
 await no(SUPER, 'another super admin', 'User', { newId: uuid(), name: 'x', role: 'SuperAdmin', organizationId: A }, /Choose a role/);
@@ -105,8 +111,10 @@ await no(M1, 'over the credit limit', 'Transaction', { ...sale, reference: 'CR-2
 await no(M1, 'reading below litres on credit', 'Reading', { row: N1, closing: 1050, testing: 0 }, /already sold on credit/);
 { const id = uuid(), e = { type: 'Expense', reference: 'E-1', account: CASH, amount: '100.1234567', party: 'Tea', newId: id };
   await ok(M1, 'expense', 'Transaction', e); eq(await save(M1, 'Transaction', e), id, 'the same form sent twice is saved once'); eq((await q("select count(*)::int n from transactions where reference='E-1'"))[0].n, 1, 'one row'); }
-await no(M1, 'expense above the balance', 'Transaction', { type: 'Expense', reference: 'E-2', account: CASH, amount: 901, party: 'x' }, /only has Rs 900/);
-await no(M1, 'expense from another site account', 'Transaction', { type: 'Expense', reference: 'E-2', account: CASHS, amount: 1 }, /active account at this site/);
+eq(await q("select category, account_id, method from transactions where reference='E-1'"), [{ category: 'Other', account_id: null, method: '' }], 'an expense never names an account, and has a type');
+await ok(M1, 'expense above every balance', 'Transaction', { type: 'Expense', category: 'JazzCash', reference: 'E-2', amount: 9000000, party: 'x' });
+await no(M1, 'made-up type of expense', 'Transaction', { type: 'Expense', category: 'Gift', reference: 'E-3', amount: 1 }, /type of expense/);
+{ const e = (await ws(M1)).transactions.find((t) => t.reference === 'E-2'); eq([e.category, 'account' in e, 'method' in e, 'receivedOn' in e], ['JazzCash', false, false, false], 'read back with its type'); }
 await no(M1, 'expense for an old shift', 'Transaction', { expenseShift: uuid(), reference: 'E-2', account: CASH, amount: 1 }, /no longer open/);
 const revenue = 595.5 * 260.1234, credit = 100.5 * 260.1234;
 await no(ADMIN, 'collection above fuel revenue', 'Transaction', { site: 'North', type: 'Fuel Collection', reference: 'F-1', account: CASH, amount: (revenue - credit + 0.001).toFixed(4) }, /fuel revenue/);
@@ -176,7 +184,7 @@ await ok(M1, 'split', 'Sales split', { row: S1, split: { [PET]: { credit: 100, c
 // Figures match the database's own balances
 w = await ws(ADMIN);
 { const bal = Object.fromEntries((await as(ADMIN, 'select account_id, balance from account_balances')).map((r) => [r.account_id, r.balance]));
-  eq(bal[BANK], 5000 - 1000 + 1000, 'bank balance'); eq(+bal[CASH].toFixed(6), +(1000.1234567 - 100.1234567 + (revenue - credit) + 500 - 5000 + 2 * 6000.55 + 4000).toFixed(6), 'cash balance'); }
+  eq(bal[BANK], 5000 - 1000 + 1000, 'bank balance'); eq(+bal[CASH].toFixed(6), +(1000.1234567 + (revenue - credit) + 500 - 5000 + 2 * 6000.55 + 4000).toFixed(6), 'cash balance'); }
 await ok(M1, 'close shift', 'Close shift', { row: S1, notes: 'ok' });
 await no(M1, 'reading in a closed shift', 'Reading', { row: N1, closing: 1900, testing: 0 }, /Open a shift/);
 await no(ADMIN, 'void in a closed shift', 'Void', { row: CR, notes: 'x' }, /Open a shift/);
@@ -219,7 +227,7 @@ await no(ADMIN, 'admin resets own as someone else', 'Reset password', { row: ADM
 await q('insert into auth.sessions(id,user_id,created_at,updated_at) values (gen_random_uuid(),$1,now(),now())', [M1]); await ok(ADMIN, 'reset noted', 'Reset password', { row: M1 });
 eq((await q('select count(*)::int n from auth.sessions where user_id=$1', [M1]))[0].n, 0, 'a reset signs the person out everywhere');
 await ok(SUPER, 'move manager', 'User', { row: M2, name: 'M2', phone: '', site: 'North', status: 'Active' }); eq((await ws(M2)).settings[0].name, 'North', 'manager moved');
-w = await ws(SUPER, A); eq([w.organizations.length, w.organizationId, w.accounts.length], [2, A, 3], 'super admin opens an organization');
+w = await ws(SUPER, A); eq([w.organizations.length, w.organizationId, w.accounts.length], [3, A, 3], 'super admin opens an organization');
 eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organization');
 { const h = await as(ADMIN, 'select distinct organization_id o from audit_log'); eq(h.map((r) => r.o), [A], 'an admin sees only their own history'); }
 // Undoing things: a void, a repeated save or a wrong date cannot leave impossible figures behind ----------------------------
@@ -233,12 +241,12 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   const buy = await post('purchase', { type: 'Fuel Stock Receipt', tank, qty: 1000, rate: 1, method: 'Credit' });
   const reading = await ok(BOSS, 'reading', 'Reading', { row: nozzle, closing: 600, testing: 0 });
   await no(BOSS, 'void of a delivery already sold', ...undo(buy), /more fuel than T would have left/);
-  const collected = await post('collection', { type: 'Fuel Collection', amount: 1000 }), spent = await post('spent', { type: 'Expense', amount: 900 });
+  const collected = await post('collection', { type: 'Fuel Collection', amount: 1000 }), spent = await post('spent', { type: 'Supplier Payment', amount: 900 });
   await no(BOSS, 'void of money already spent', ...undo(collected), /C would be left with less than zero/);
-  await ok(BOSS, 'void of the expense first', ...undo(spent));
-  const moved = await post('moved', { type: 'Transfer', destination: cash2, amount: 500 }), paidOut = await post('paid out', { type: 'Expense', account: cash2, amount: 400 });
+  await ok(BOSS, 'void of what was paid first', ...undo(spent));
+  const moved = await post('moved', { type: 'Transfer', destination: cash2, amount: 500 }), paidOut = await post('paid out', { type: 'Supplier Payment', account: cash2, amount: 400 });
   await no(BOSS, 'void of a transfer already spent', ...undo(moved), /C2 would be left with less than zero/);
-  await ok(BOSS, 'void of that expense', ...undo(paidOut)); await ok(BOSS, 'then the transfer', ...undo(moved)); await ok(BOSS, 'then the collection', ...undo(collected));
+  await ok(BOSS, 'void of that payment', ...undo(paidOut)); await ok(BOSS, 'then the transfer', ...undo(moved)); await ok(BOSS, 'then the collection', ...undo(collected));
   const credit = await post('credit', { type: 'Customer Credit Fuel Sale', customer: buyer, meter: reading, qty: 10 }), paid = await post('paid', { type: 'Customer Payment', customer: buyer, amount: 1000 });
   await no(BOSS, 'void of a credit sale already paid', ...undo(credit), /B has already paid/);
   const settled = await post('settled', { type: 'Supplier Payment', party: 'X', amount: 1000 });
@@ -370,6 +378,35 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   const tank2 = await ok(HEAD, 'tank at Hill', 'Tank', { site: 'Hill', name: 'T', product: fuel, capacity: 100, opening: 50 }), noz2 = await ok(HEAD, 'nozzle at Hill', 'Nozzle', { site: 'Hill', name: 'N', tank: tank2, opening: 1 }), only = await ok(OTHER, 'shift at Hill', 'Open shift', { businessDate: day(0) });
   await ok(OTHER, 'reading at Hill', 'Reading', { row: noz2, closing: 9, testing: 0 }); await ok(HEAD, 'delete the only shift', 'Delete shift', { row: only });
   await ok(HEAD, 'opening meter can be corrected again', 'Nozzle', { site: 'Hill', row: noz2, name: 'N', tank: tank2, opening: 25 }); eq((await w(HEAD)).nozzles.find((n) => n.id === noz2).opening, 25, 'corrected');
+}
+// Credit by product, payments on the day they came in, and old litre splits ------------------------------------------------
+{
+  const F = await ok(SUPER, 'credit organization', 'Organization', { name: 'Zeta', siteName: 'East' }), HEAD = await person('zhead', 'Portal Admin', F), ME = await person('zme', 'Operation Manager', F, 'East');
+  const at = { site: 'East' }, fuel = await ok(HEAD, 'fuel', 'Product', { name: 'P', code: 'P', type: 'Petrol', price: 100 }), other = await ok(HEAD, 'other fuel', 'Product', { name: 'D', code: 'D', type: 'Diesel', price: 90 });
+  const tank = await ok(HEAD, 'tank', 'Tank', { ...at, name: 'T', product: fuel, capacity: 10000, opening: 5000 }), a = await ok(HEAD, 'nozzle A', 'Nozzle', { ...at, name: 'A', tank, opening: 0 }), b = await ok(HEAD, 'nozzle B', 'Nozzle', { ...at, name: 'B', tank, opening: 0 });
+  const till = await ok(HEAD, 'till', 'Account', { ...at, name: 'C', type: 'Cash', opening: 0 }), buyer = await ok(HEAD, 'buyer', 'Customer', { ...at, name: 'Ali', limit: 100000, terms: 1, opening: 0 });
+  const first = await ok(ME, 'shift', 'Open shift', { businessDate: day(-1) });
+  const credit = (reference, qty, more) => ({ type: 'Customer Credit Fuel Sale', customer: buyer, product: fuel, qty, reference, ...more });
+  await no(ME, 'credit before any reading', 'Transaction', credit('Z0', 1), /Record a meter reading for this fuel first/);
+  await ok(ME, 'reading A', 'Reading', { row: a, closing: 50, testing: 0 }); await ok(ME, 'reading B', 'Reading', { row: b, closing: 80, testing: 0 });
+  await no(ME, 'more than one nozzle has left', 'Transaction', credit('Z1', 81), /litres up to 80, the most one nozzle has left/);
+  await no(ME, 'credit of a fuel not sold here', 'Transaction', credit('Z1', 1, { product: other }), /Record a meter reading/);
+  await no(ME, 'no litres', 'Transaction', credit('Z1', 0), /Enter litres/);
+  await ok(ME, 'credit from the nozzle that has enough', 'Transaction', credit('Z1', 70)); await ok(ME, 'then from the other', 'Transaction', credit('Z2', 40));
+  await no(ME, 'what is left over', 'Transaction', credit('Z3', 11), /litres up to 10,/);
+  await ok(ME, 'new price', 'Price', { row: fuel, newprice: 120, ['snap_' + a]: 50, ['snap_' + b]: 80 }); await ok(ME, 'reading at the new price', 'Reading', { row: a, closing: 90, testing: 0 });
+  await no(ME, 'a price nobody sold at', 'Transaction', credit('Z3', 5, { rate: 111 }), /Record a meter reading/);
+  await ok(ME, 'credit at the old price', 'Transaction', credit('Z3', 5, { rate: 100 })); await ok(ME, 'credit at the new price', 'Transaction', credit('Z4', 5, { rate: 120 }));
+  const sold = async (ref) => (await ws(ME)).transactions.find((t) => t.reference === ref);
+  eq([(await sold('Z3')).amount, (await sold('Z4')).amount, (await sold('Z4')).product], [500, 600, fuel], 'each at its own price, with its product');
+  await ok(ME, 'an old litre split', 'Sales split', { row: first, split: { [fuel]: { credit: 100, card: 60, own: 0 } } }); await ok(ME, 'a lower reading after it', 'Reading', { row: a, closing: 60, testing: 0 });
+  await ok(ME, 'final reading B', 'Reading', { row: b, closing: 80, testing: 0 }); await ok(ME, 'dip', 'DIP', { row: tank, physical: 4860, dipMm: 5 }); await ok(ME, 'the split does not stop the shift from closing', 'Close shift', { row: first });
+  await ok(ME, 'next shift', 'Open shift', { businessDate: day(0) });
+  const paid = (reference, amount, receivedOn) => ({ type: 'Customer Payment', customer: buyer, account: till, reference, amount, receivedOn });
+  await no(ME, 'a payment from tomorrow', 'Transaction', paid('P1', 10, day(1)), /cannot be in the future/);
+  await no(ME, 'a payment above what is owed', 'Transaction', paid('P1', 12101, day(-1)), /owes Rs 12,100/);
+  await ok(ME, 'a payment for a closed day', 'Transaction', paid('P1', 10, day(-1))); await ok(ME, 'a payment with no day', 'Transaction', paid('P2', 5));
+  eq([(await sold('P1')).date, (await sold('P2')).date, (await sold('Z1')).date], [day(-1), day(0), day(-1)], 'payments show the day they came in');
 }
 // Sign-in guards
 for (const [n, sql] of [['public sign-up', "insert into auth.users(id,email,raw_app_meta_data) values (gen_random_uuid(),'x@y.z','{\"provider\":\"email\"}')"], ['reset link', "update auth.users set recovery_token='abc' where email='super@x.pk'"]])

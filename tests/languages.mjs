@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 const ts = createRequire(import.meta.url)('typescript');
 const out = join(await mkdtemp(join(tmpdir(), 'ppms-languages-')), 'languages.mjs');
 await build({
-  stdin: { contents: "export * from './src/lib/i18n'; export { default as ur } from './src/lib/i18n/ur'; export { default as sd } from './src/lib/i18n/sd'; export * from './src/lib/utils'; export { roleName, menu } from './src/lib/api/permissions';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/i18n'; export { default as ur } from './src/lib/i18n/ur'; export { default as sd } from './src/lib/i18n/sd'; export * from './src/lib/utils'; export { roleName, menu } from './src/lib/api/permissions'; export { expenseTypes } from './src/lib/api/cash';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', outfile: out, external: ['react'], logLevel: 'silent',
   banner: { js: `import { createRequire as r } from 'node:module'; const require = r(${JSON.stringify(import.meta.url)});` },
 }).catch((e) => { throw e; });
@@ -31,6 +31,9 @@ for (const file of (await readdir('src', { recursive: true })).filter((f) => /\.
   };
   (function visit(node) {
     if (ts.isCallExpression(node) && ['t', 'tx'].includes(node.expression.getText(tree)) && node.arguments[0]) literal(node.arguments[0]);
+    // The first text given to a form field, and the texts of the cards.
+    if (ts.isCallExpression(node) && ['field', 'select', 'fixed', 'accountField'].includes(node.expression.getText(tree)) && node.arguments[0]) literal(node.arguments[0]);
+    if (ts.isPropertyAssignment(node) && ['label', 'note'].includes(node.name.getText(tree)) && file.endsWith('x')) literal(node.initializer);
     // Shared parts translate the labels they are given.
     if (ts.isJsxAttribute(node) && ['title', 'label', 'placeholder', 'empty', 'note', 'submitLabel'].includes(node.name.getText(tree)) && node.initializer && ts.isStringLiteral(node.initializer)) add(node.initializer.text, file);
     if (ts.isJsxAttribute(node) && ['headers', 'names'].includes(node.name.getText(tree)) && node.initializer?.expression) (function list(n) { if (ts.isStringLiteral(n)) add(n.text, file); ts.forEachChild(n, list); })(node.initializer.expression);
@@ -45,11 +48,15 @@ for (const [, message] of sql.replace(/--.*$/gm, '').matchAll(/(?:raise exceptio
   let place = 0;
   if (/^[A-Z].*\.$/.test(message)) add(message.replaceAll("''", "'").replace(/%s?/g, () => `{${place++}}`), 'supabase/migrations');
 }
+// private.need(condition, 'message')
+for (const [, message] of sql.replace(/--.*$/gm, '').matchAll(/private\.need\([^;]*?,\s*'([A-Z](?:[^']|'')+\.)'\)\s*;/g)) add(message.replaceAll("''", "'"), 'supabase/migrations');
 for (const [, message] of (await readFile('supabase/functions/manage-user/index.ts', 'utf8')).matchAll(/(?:problem|fail|error|reply|message)\w*\(?[:=]?\s*'([A-Z][^']+\.)'/gi)) add(message, 'manage-user');
 
 // 3. Texts put together from parts.
 for (const kind of ['organization', 'site', 'user', 'product', 'customer', 'account', 'facility', 'nozzle']) for (const verb of ['Add ', 'Edit ']) add(verb + kind, 'RecordDialog');
 for (const word of ['entry', 'reading', 'nozzle', 'day', 'expense', 'rent bill', 'pack']) for (const form of [word, word === 'entry' ? 'entries' : word + 's']) add('{0} ' + form, 'plural');
+for (const [, label] of (await readFile('src/lib/api/cash.ts', 'utf8')).matchAll(/label: '([^']+)'/g)) add(label, 'cash.ts');
+for (const type of app.expenseTypes) add(type, 'cash.ts');
 for (const verb of ['Added', 'Edited', 'Deleted', 'Voided', 'Turned on', 'Turned off', 'Closed', 'Reopened', 'Approved', 'Declined']) add(verb + ' {0}', 'change history');
 
 const places = (text) => [...text.matchAll(/\{\d\}/g)].map(String).sort().join();

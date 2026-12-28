@@ -111,49 +111,16 @@ export function fuelReceiptAmounts(productQty: number, requiredDip: number, actu
   return { dipDifference: actualDip - requiredDip, qty, shortageExcess: qty - orderQty };
 }
 
-/**
- * How the fuel of these shifts was paid for, from each shift's saved sales breakdown. The four lines always add up to
- * `metered`, and `metered` less `testing` is always the fuel sales shown everywhere else.
- */
-export function salesByPayment(db: Row, shiftIds: Set<string>) {
-  const lines = { cash: { litres: 0, amount: 0 }, card: { litres: 0, amount: 0 }, credit: { litres: 0, amount: 0 }, own: { litres: 0, amount: 0 } };
-  const metered = { litres: 0, amount: 0 }, testing = { litres: 0, amount: 0 };
-  const groups = new Map<string, Row[]>();
-  for (const r of db.meters.filter((m: Row) => shiftIds.has(m.shift) && m.status !== 'Void')) {
-    const key = r.shift + '|' + r.product;
-    groups.set(key, [...(groups.get(key) || []), r]);
+/** What can be sold on credit in this shift. Fuel is listed once for each price it was sold at, with the litres not yet on credit. */
+export function creditChoices(db: Row, shift?: Row): { id: string; product: Row; rate: number; left: number }[] {
+  if (!shift) return [];
+  const fuels = new Map<string, { id: string; product: Row; rate: number; left: number }>();
+  for (const r of db.meters.filter((m: Row) => m.shift === shift.id && m.status !== 'Void')) {
+    const product = db.products.find((p: Row) => p.id === r.product), id = r.product + '|' + r.rate;
+    const onCredit = db.transactions.filter((x: Row) => x.meter === r.id && x.status !== 'Void').reduce((n: number, x: Row) => n + x.qty, 0);
+    if (product) fuels.set(id, { id, product, rate: r.rate, left: Math.round(((fuels.get(id)?.left || 0) + liters(r) - onCredit) * 1000) / 1000 });
   }
-  for (const rows of groups.values()) {
-    const add = (value: (r: Row) => number) => rows.reduce((n, r) => n + value(r), 0);
-    const total = add((r) => r.closing - r.opening), amount = add((r) => (r.closing - r.opening) * r.rate), tested = add((r) => Number(r.testing || 0));
-    // After a price change in the shift, every line uses the average rate, as Cash and Credit Sales does.
-    const rate = total ? amount / total : 0, saved = { credit: 0, card: 0, own: tested, ...db.allocations?.[rows[0].shift]?.[rows[0].product] };
-    const credit = Number(saved.credit), card = Number(saved.card), own = Number(saved.own);
-    for (const [name, litres] of Object.entries({ cash: allocation(total, credit, card, own).cash, card, credit, own })) {
-      lines[name as keyof typeof lines].litres += litres;
-      lines[name as keyof typeof lines].amount += litres * rate;
-    }
-    metered.litres += total;
-    metered.amount += amount;
-    testing.litres += tested;
-    testing.amount += add((r) => Number(r.testing || 0) * r.rate);
-  }
-  const withFuel = new Set([...groups.keys()].map((key) => key.split('|')[0]));
-  return { ...lines, metered, testing, /** Some shift here has fuel but nobody saved its breakdown, so all of that fuel counts as cash. */ unsaved: [...withFuel].some((id) => !db.allocations?.[id]) };
-}
-export type SalesByPayment = ReturnType<typeof salesByPayment>;
-
-/** The lines a report shows, in order. The screen and the PDF both use this. */
-export function paymentLines(sales: SalesByPayment): { label: string; litres: number; amount: number; sum?: boolean }[] {
-  return [
-    { label: 'Cash sales', ...sales.cash }, { label: 'QR and card', ...sales.card }, { label: 'Credit sales', ...sales.credit }, { label: 'Own use and testing', ...sales.own },
-    { label: 'Fuel through the meters', ...sales.metered, sum: true },
-    ...(sales.testing.litres ? [{ label: 'Less: testing on the readings', litres: -sales.testing.litres, amount: -sales.testing.amount }, { label: 'Fuel sales', litres: sales.metered.litres - sales.testing.litres, amount: sales.metered.amount - sales.testing.amount, sum: true }] : []),
-  ];
-}
-
-export function allocation(total: number, credit: number, card: number, own: number) {
-  // Litres have three decimals. Rounding there removes the tiny errors computers make when subtracting.
-  const cash = Math.round((total - credit - card - own) * 1000) / 1000;
-  return { cash, valid: [credit, card, own, cash].every((n) => Number.isFinite(n) && n >= 0) };
+  const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active' && siteStock(p, shift.site) > 0)
+    .map((product: Row) => ({ id: product.id, product, rate: priceAt(product, shift.site), left: siteStock(product, shift.site) }));
+  return [...[...fuels.values()].filter((f) => f.left > 0), ...lubricants];
 }

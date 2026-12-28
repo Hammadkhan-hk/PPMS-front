@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Check, Clock } from 'lucide-react';
 import { liters, money, number, type Row } from '@/lib/api/model';
-import { closingChecklist, fuelSales, hasHistory, nextShiftDate, priceAt, priceText, shiftContents, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
+import { expenseTypes } from '@/lib/api/cash';
+import { closingChecklist, creditChoices, fuelSales, hasHistory, nextShiftDate, priceAt, priceText, shiftContents, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
 import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
 import { addDays, formatDate, today } from '@/lib/utils';
 import { Badge, Details, FormError } from '@/components/ui/Display';
@@ -32,7 +33,7 @@ type Props = {
 
 const titles: Record<string, string> = {
   Price: 'Change price', Reading: 'Record meter reading', DIP: 'Record tank dip', NFR: 'Bill rent', 'Rent payment': 'Collect rent',
-  Sale: 'Record lubricant sale', Transaction: 'Add transaction', Profile: 'Edit profile', Password: 'Change password', 'Reset password': 'Set new password',
+  Sale: 'Record lubricant sale', Transaction: 'Add transaction', 'Credit purchase': 'Add credit purchase', Profile: 'Edit profile', Password: 'Change password', 'Reset password': 'Set new password',
   Vehicle: 'Add vehicle', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction',
   'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request',
 };
@@ -48,7 +49,7 @@ const startEmpty = ['Price', 'Void', 'Reopen', 'Rent payment', 'Reset password',
 const withoutRow = ['Profile', 'Password', 'Open shift'];
 
 /** Forms whose entry goes into the open shift, so it counts for that shift's day. */
-const intoShift = ['Reading', 'DIP', 'Sale', 'Transaction', 'NFR', 'Rent payment', 'Close shift'];
+const intoShift = ['Reading', 'DIP', 'Sale', 'Transaction', 'Credit purchase', 'NFR', 'Rent payment', 'Close shift'];
 
 export function RecordDialog({ dialog, db, full, account, organizationId, sites, onSave, onPassword, onSaved, onWelcome, onClose }: Props) {
   const { kind, expenseShift } = dialog;
@@ -64,6 +65,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   const product = (id: string): Row => db.products.find((p: Row) => p.id === id) || {};
   const atSite = (table: string): Row[] => db[table].filter((r: Row) => r.site === site && r.status !== 'Inactive');
   const shift = db.shifts.find((s: Row) => s.site === site && s.status === 'Open');
+  const type: string = expenseShift ? 'Expense' : values.type || 'Expense';
+  const onCredit = kind === 'Credit purchase' || (kind === 'Transaction' && type === 'Customer Credit Fuel Sale'), payment = kind === 'Transaction' && type === 'Customer Payment';
   // An admin's new price can be for several sites, each with its own shift.
   const forShift = intoShift.includes(kind) || (manager && kind === 'Price');
   const used = hasHistory(db, row.id);
@@ -72,7 +75,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   function change(key: string, value: string) {
     setValues((current) => {
       const next = { ...current, [key]: value };
-      const cleared = key === 'site' ? siteChoices : key === 'type' && kind === 'Transaction' ? [...siteChoices, 'method', 'qty', 'rate', 'amount'] : key === 'customer' ? ['vehicle'] : key === 'organizationId' ? ['site'] : [];
+      const cleared = key === 'site' ? [...siteChoices, ...(onCredit ? ['product'] : [])] : key === 'type' && kind === 'Transaction' ? [...siteChoices, 'product', 'category', 'method', 'qty', 'rate', 'amount'] : key === 'customer' ? ['vehicle'] : key === 'organizationId' ? ['site'] : [];
       for (const name of cleared) delete next[name];
       // Each site has its own prices and its own next day.
       if (key === 'site' && kind === 'Open shift') for (const name of Object.keys(next)) if (name.startsWith('price') || name === 'businessDate') delete next[name];
@@ -105,27 +108,43 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
     );
   }
   const fixed = (label: string, value: string) => <label className="field">{t(label)}<input readOnly value={value} /></label>;
-  const siteField = () => manager || expenseShift || fixedSite ? fixed('Site', fixedSite ? row.site : site) : select('Site', 'site', sites, site);
+  const siteField = () => manager || expenseShift || kind === 'Credit purchase' || fixedSite ? fixed('Site', fixedSite ? row.site : site) : select('Site', 'site', sites, site);
   const accountField = (label = 'Account', key = 'account') => select(label, key, atSite('accounts').map((a) => ({ id: a.id, name: a.name })), row[key], isManager(account) ? 'This site has no active account. Ask your admin to add one.' : 'This site has no active account. Add one under Accounts first.');
   const customerField = () => select('Customer', 'customer', atSite('customers').map((c) => ({ id: c.id, name: c.name })), row.customer, 'This site has no customers yet.');
   const notes = field('Notes', 'notes', 'text', '', { optional: true });
   const tankOptions = atSite('tanks').map((tank) => ({ id: tank.id, name: tank.name, note: product(tank.product).name || t('No fuel') }));
 
+  /** A customer takes fuel, or packs, and pays later. The amount follows from the price. */
+  function creditFields() {
+    const items = creditChoices(db, shift).filter((c) => kind === 'Credit purchase' || c.product.category === 'Fuel'), chosen = items.find((c) => c.id === values.product), packs = chosen?.product.category === 'Lubricant';
+    const vehicles: Row[] = db.customers.find((c: Row) => c.id === values.customer)?.vehicles || [];
+    return <>{customerField()}
+      {!!vehicles.length && <label className="field">{t('Vehicle')} {t('(optional)')}<Select name="vehicle" value={values.vehicle || ''} onChange={(next) => change('vehicle', next)} options={[{ id: '', name: t('No vehicle') }, ...vehicles.map((v) => ({ id: v.id, name: v.registration }))]} /></label>}
+      {select('Product', 'product', items.map((c) => ({ id: c.id, name: c.product.name, note: c.product.category === 'Fuel' ? t('{0} per litre, {1} L not on credit yet', money(c.rate), number(c.left)) : t('{0} per pack, {1} in stock', money(c.rate), c.left) })), '', 'Record a meter reading in this shift first.')}
+      {!items.some((c) => c.product.category === 'Fuel') && !!items.length && <p className="helper">{t('To sell fuel on credit, record a meter reading in this shift first.')}</p>}
+      {field(packs ? 'Packs' : 'Litres', 'qty', 'number', '', { whole: packs })}
+      <div className="form-summary">{t('Total: {0}', money((chosen?.rate || 0) * Number(values.qty || 0)))}</div>
+      {!packs && field('Reference or invoice number', 'reference')}{notes}</>;
+  }
+
   function transactionFields() {
-    const type = expenseShift ? 'Expense' : values.type || 'Expense', method = values.method || 'Cash';
+    const method = values.method || 'Cash';
     const typeField = expenseShift
       ? <div className="form-summary">{t('Expense for the {0} shift', formatDate(shift?.date))}</div>
       : select('Type', 'type', choices(allowedTransactionTypes(account)), 'Expense');
     const reference = field('Reference or invoice number', 'reference');
     const payment = (methods = ['Cash', 'Bank']) => <>{select('Paid by', 'method', choices(methods), 'Cash')}{method !== 'Credit' && accountField()}</>;
 
-    if (type === 'Customer Credit Fuel Sale') {
-      const readings = db.meters.filter((r: Row) => r.shift === shift?.id && r.status !== 'Void');
-      const vehicles = db.customers.find((c: Row) => c.id === values.customer)?.vehicles || [];
-      return <>{siteField()}{typeField}{customerField()}
-        {select('Vehicle', 'vehicle', vehicles.map((v: Row) => ({ id: v.id, name: v.registration })), '', values.customer ? 'This customer has no vehicles yet. Add one on the customer page.' : 'Choose a customer first.')}
-        {select('Meter reading', 'meter', readings.map((r: Row) => ({ id: r.id, name: (db.nozzles.find((n: Row) => n.id === r.nozzle)?.name || t('Nozzle')), note: t('{0}, {1} L', product(r.product).name, number(liters(r))) })), '', 'Record a meter reading in this shift first.')}
-        {field('Litres', 'qty', 'number')}{reference}{notes}</>;
+    if (onCredit) return <>{siteField()}{typeField}{creditFields()}</>;
+    if (type === 'Expense') {
+      // Someone who pays by card or phone is not an expense that needs a description.
+      const described = ['Office', 'Maintenance', 'Other'].includes(values.category);
+      return <>{siteField()}{typeField}{select('Type of expense', 'category', choices(expenseTypes))}{field('What was it for?', 'party', 'text', '', { optional: !described })}
+        {field('Amount (PKR)', 'amount', 'number')}{reference}{notes}<p className="helper">{t('This comes off the sale of the shift, not off an account.')}</p></>;
+    }
+    if (type === 'Customer Payment') {
+      return <>{siteField()}{typeField}{customerField()}{field('Day received', 'receivedOn', 'date', shift?.date ?? today(), { max: today() })}{field('Amount (PKR)', 'amount', 'number')}
+        {accountField('Received into')}<p className="helper">{t('Money received into a cash account is added to cash in hand on that day.')}</p>{reference}{notes}</>;
     }
     if (type === 'Fuel Stock Receipt') {
       const deliveries = unbilledDeliveries(db, site), delivery = deliveries.find((r) => r.id === values.delivery);
@@ -135,7 +154,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         <div className="form-summary">{t('Total: {0}', money(Number(delivery?.qty ?? values.qty ?? 0) * Number(values.rate || 0)))}</div>{payment(['Cash', 'Bank', 'Credit'])}{reference}{notes}</>;
     }
     return <>{siteField()}{typeField}
-      {type === 'Customer Payment' ? customerField() : field(type === 'Supplier Payment' ? 'Supplier' : type === 'Expense' ? 'What was it for?' : 'Description', 'party')}
+      {field(type === 'Supplier Payment' ? 'Supplier' : 'Description', 'party')}
       {field('Amount (PKR)', 'amount', 'number')}{payment()}{type === 'Transfer' && accountField('Move to account', 'destination')}{reference}{notes}</>;
   }
 
@@ -149,6 +168,8 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       {row.id ? fixed('Role', t(roleName(row.role))) : select('Role', 'role', ['Portal Admin', 'Operation Manager'].map((id) => ({ id, name: t(roleName(id)) })), 'Operation Manager')}
       {row.id ? fixed('Organization', full.organizations.find((o: Row) => o.id === row.organizationId)?.name || '—') : select('Organization', 'organizationId', organizations.map((o) => ({ id: o.id, name: o.name })), chosen)}
       {role === 'Operation Manager' && select('Site', 'site', siteNames, row.site)}
+      {!error && !row.id && role === 'Operation Manager' && !!chosen && !full.users.some((u: Row) => u.organizationId === chosen && u.role === 'Portal Admin' && u.status === 'Active')
+        && <p role="alert" className="form-error">{t('Add an admin first. This organization has no active admin, so a site manager cannot be added yet.')}</p>}
       {row.id && select('Status', 'status', choices(['Active', 'Inactive']), row.status)}
       {row.id ? field('New password', 'password', 'password', '', { optional: true, hint: 'Leave this blank to keep the current password.' })
         : <p className="helper">{t('They get an email with a private link to choose their own password.')}</p>}</>;
@@ -207,6 +228,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'User': return userFields();
       case 'Price': return priceFields();
       case 'Transaction': return transactionFields();
+      case 'Credit purchase': return <>{siteField()}{creditFields()}</>;
       case 'Close shift': return closeShiftFields();
       case 'Organization': return <>{field('Organization name', 'name')}{row.id ? select('Status', 'status', choices(['Active', 'Inactive']), row.status) : field('First site name', 'siteName')}</>;
       case 'Site': return <>{row.id ? fixed('Site name', row.name) : field('Site name', 'site')}{field('Address', 'address', 'text', '', { optional: true })}
@@ -280,8 +302,16 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       }
       // A vehicle is added to its customer.
       const target = withoutRow.includes(kind) ? undefined : kind === 'Vehicle' ? row.customer : row.id;
-      const id = await onSave(kind, { site, ...entered, confirm: undefined, row: target, newId, expenseShift, ...(kind === 'Product' && { stockWas: siteStock(row, site) }) });
-      onSaved(kind, id, !target, forShift && shift && shift.date !== today() ? shift.date : undefined);
+      let form = kind;
+      if (onCredit) {
+        // Packs on credit are a lubricant sale. Fuel is a credit sale at the price that was picked.
+        const [productId, rate] = String(entered.product).split('|');
+        form = rate ? 'Transaction' : 'Sale';
+        Object.assign(entered, { product: productId }, rate ? { type: 'Customer Credit Fuel Sale', rate } : { method: 'Credit' });
+      }
+      if (payment) entered.method = db.accounts.find((a: Row) => a.id === entered.account)?.type;
+      const id = await onSave(form, { site, ...entered, confirm: undefined, row: target, newId, expenseShift, ...(kind === 'Product' && { stockWas: siteStock(row, site) }) });
+      onSaved(kind, id, !target, payment ? (entered.receivedOn !== today() ? entered.receivedOn : undefined) : forShift && shift && shift.date !== today() ? shift.date : undefined);
     } catch (problem) {
       setError((problem as Error).message || t('This could not be saved. Try again.'));
       setSaving(false);
@@ -292,7 +322,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
   return (
     <Drawer title={title} onClose={onClose}>
       <form onSubmit={submit}>
-        <div className="drawer-body">{forShift && <PastDayNote db={db} shift={shift} />}{fields()}<FormError>{error}</FormError></div>
+        <div className="drawer-body">{forShift && !payment && <PastDayNote db={db} shift={shift} />}{fields()}<FormError>{error}</FormError></div>
         <div className="drawer-footer">
           <button type="button" className="button" onClick={onClose}>{t('Cancel')}</button>
           <button className="button primary" type="submit" disabled={saving}>{saving ? t('Saving…') : t(submitLabels[kind] || 'Save')}</button>

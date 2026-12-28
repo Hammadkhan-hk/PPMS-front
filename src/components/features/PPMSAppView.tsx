@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Bell, Building2, Check, ClipboardList, Droplets, FileText, Fuel, History, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, Bell, Building2, Check, ClipboardList, Droplets, FileText, Fuel, HandCoins, History, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Receipt, Settings, ShoppingBag, Sun, UserRoundCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { usePPMSViewModel } from '@/hooks/usePPMSViewModel';
 import { saveEntry } from '@/lib/api/backend';
 import type { Row } from '@/lib/api/model';
@@ -18,12 +18,13 @@ import { LogoutDialog } from './LogoutDialog';
 import { MissedDayNote, PastDayNote } from './PastDayNote';
 import { Receiving } from './Receiving';
 import { RecordDialog, type FormDialog } from './RecordDialog';
-import { ShiftSales } from './ShiftSales';
 import { Tanks } from './Tanks';
 import { ChangeHistoryPage, OrganizationsPage, SitesPage, UsersPage } from './pages/AdminPages';
 import { LanguageChoice, SettingsPage } from './pages/SettingsPage';
 import { DailyReportPage } from './pages/DailyReportPage';
 import { DashboardPage, lastDay } from './pages/DashboardPage';
+import { ExpensePage } from './pages/ExpensePage';
+import { IncomePage } from './pages/IncomePage';
 import { AccountsPage, CustomersPage, FacilitiesPage, LubricantSalesPage, ProductsPage, RentPage } from './pages/FinancePages';
 import { MeterReadingsPage, ShiftHistoryPage, StockPage, TransactionsPage } from './pages/OperationsPages';
 import { allDates, type Filters, type PageProps } from './pages/shared';
@@ -33,7 +34,7 @@ const allSites = 'All Sites';
 
 const navigation: [string, [string, LucideIcon][]][] = [
   ['Overview', [['Dashboard', LayoutDashboard], ['Daily Report', FileText]]],
-  ['Operations', [['Tanks', Droplets], ['Nozzle & Meter Readings', Fuel], ['Cash and Credit Sales', Wallet], ['Stock Reconciliation', Droplets], ['Transactions', ArrowLeftRight], ['Shift History', History]]],
+  ['Operations', [['Tanks', Droplets], ['Nozzle & Meter Readings', Fuel], ['Expense', Wallet], ['Income', HandCoins], ['Stock Reconciliation', Droplets], ['Transactions', ArrowLeftRight], ['Shift History', History]]],
   ['Receiving', receiptPages.map((name): [string, LucideIcon] => [name, Package])],
   ['Products and rent', [['Products & Pricing', Package], ['Lubricant Sales', ShoppingBag], ['NFR Management', Building2], ['NFR Entry', Receipt]]],
   ['Finance', [['Accounts', Wallet], ['Customers', Users]]],
@@ -47,7 +48,7 @@ type Dialog =
   | { type: 'alerts' | 'logout' };
 
 /** Screens that show or take entries of the open shift. */
-const shiftPages = ['Nozzle & Meter Readings', 'Cash and Credit Sales', 'Stock Reconciliation', 'Transactions', ...receiptPages, 'Lubricant Sales', 'NFR Entry'];
+const shiftPages = ['Nozzle & Meter Readings', 'Expense', 'Income', 'Stock Reconciliation', 'Transactions', ...receiptPages, 'Lubricant Sales', 'NFR Entry'];
 
 const freshFilters = (): Filters => ({ search: '', status: 'All statuses', period: allDates, ...presetRange('Last 7 days', today(), '', '') });
 
@@ -189,7 +190,8 @@ export default function PPMSAppView() {
       case 'Daily Report': return <DailyReportPage key={site + organizationId} page={props} />;
       case 'Tanks': return <Tanks {...siteTools} toggle={(row) => props.toggle('tanks', row)} />;
       case 'Nozzle & Meter Readings': return <MeterReadingsPage page={props} />;
-      case 'Cash and Credit Sales': return <ShiftSales key={site} {...siteTools} onlyOpenShift={manager} onExpense={(s) => props.open('Transaction', { site: s.site, type: 'Expense' }, { expenseShift: s.id })} />;
+      case 'Expense': return <ExpensePage key={site} page={props} />;
+      case 'Income': return <IncomePage key={site} page={props} />;
       case 'Stock Reconciliation': return <StockPage page={props} />;
       case 'Transactions': return <TransactionsPage page={props} range={range} />;
       case 'Shift History': return <ShiftHistoryPage key={site} page={props} range={range} />;
