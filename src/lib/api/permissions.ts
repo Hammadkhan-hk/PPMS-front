@@ -1,6 +1,6 @@
 import type { Row } from './model';
 
-export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive Lubricants'];
+export const receiptPages = ['Receive Petrol', 'Receive Diesel', 'Receive HOBC', 'Receive Lubricants'];
 
 /** The rules in docs/ROLE_ACCESS.md. Change that file first, then this one. */
 export const transactionTypes = ['Expense', 'Fuel Stock Receipt', 'Customer Payment', 'Customer Credit Fuel Sale', 'Supplier Payment', 'Fuel Collection', 'Transfer', 'Adjustment'];

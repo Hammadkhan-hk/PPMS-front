@@ -244,7 +244,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         {isSuperAdmin(account) && row.status === 'Active' && <p className="helper">{t('Not signed in yet?')}{' '}<button type="button" className="text-button" onClick={() => onWelcome(row.id)}>{t('Send the welcome email again')}</button></p>}</>;
       case 'Product': {
         const lubricant = row.id ? row.category === 'Lubricant' : values.type === 'Lubricant';
-        return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', t(row.fuelType || row.category)) : select('Type', 'type', choices(['Petrol', 'Diesel', 'Lubricant']), 'Petrol')}
+        return <>{field('Product name', 'name')}{field('Product code', 'code')}{row.id ? fixed('Type', t(row.fuelType || row.category)) : select('Type', 'type', choices(['Petrol', 'Diesel', 'HOBC', 'Lubricant']), 'Petrol')}
           {row.id ? <div className="form-summary">{t('Price: {0}. Use Change price to update it.', priceText(row))}</div> : field('Selling price (PKR)', 'price', 'number')}
           {lubricant && <>{field('Brand', 'brand', 'text', '', { optional: true })}{field('Pack size', 'pack')}{!!sites.length && <>{select('Stock at site', 'site', sites, site)}
             {field('Packs in stock', 'stock', 'number', siteStock(row, site), { whole: true, hint: row.id ? t('A different number is saved as a stock correction.') : undefined })}</>}</>}{notes}</>;

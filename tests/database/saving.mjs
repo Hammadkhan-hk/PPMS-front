@@ -263,6 +263,11 @@ eq((await ws(ADMIN, B)).organizationId, A, 'an admin cannot open another organiz
   await no(BOSS, 'fuel received in the future', 'Receipt', { ...del, ...at, product: fuel, tank, productQty: 10, date: day(1) }, /cannot be in the future/);
   await no(BOSS, 'packs received in the future', 'Receipt', { ...at, product: oil, qty: 1, party: 'X', reference: 'R', date: day(1) }, /cannot be in the future/);
   const w = await ws(BOSS); eq(w.receipts.filter((r) => r.status !== 'Void').length, 0, 'nothing half saved');
+  // HOBC is a fuel of its own kind, shown in capitals.
+  const hobc = await ok(BOSS, 'hobc', 'Product', { ...at, name: 'Hasron', code: 'H', type: 'HOBC', price: 385 }), hobcTank = await ok(BOSS, 'hobc tank', 'Tank', { ...at, name: 'H', product: hobc, capacity: 9000, opening: 0 });
+  await ok(BOSS, 'hobc delivery', 'Receipt', { ...del, ...at, product: hobc, tank: hobcTank, date: day(0) });
+  await no(BOSS, 'unknown kind of product', 'Product', { ...at, name: 'x', code: 'x', type: 'Kerosene', price: 1 }, /kind of product/);
+  { const h = await ws(BOSS), p = h.products.find((x) => x.id === hobc); eq([p.category, p.fuelType, h.receipts.find((r) => r.product === hobc)?.kind, h.products.find((x) => x.id === fuel).fuelType], ['Fuel', 'HOBC', 'Receive HOBC', 'Petrol'], 'hobc in the workspace'); }
 }
 // Prices per site ---------------------------------------------------------------------------------------------------------
 {

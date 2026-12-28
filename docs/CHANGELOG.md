@@ -1,5 +1,9 @@
 # PPMS change history
 
+## 2026-12-29 — HOBC
+Needs the database migration `20261228205037_hobc.sql`, applied before the app goes live.
+- A product can be of type HOBC, next to Petrol, Diesel and Lubricant. HOBC deliveries have their own Receive HOBC page.
+
 ## 2026-12-28 — Facility types
 - A facility is now a Car Wash, Mart, Tire Shop, Kulfi Shop or Other. The earlier types are gone. No database change.
 
