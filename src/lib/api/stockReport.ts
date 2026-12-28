@@ -104,7 +104,6 @@ export function dailyReport(db: Row, site: string, date: string, shiftId?: strin
     fuelSales: sum(stock.flatMap((t) => t.meters), (m) => m.amount),
     expenseRows: transactions.filter((t) => t.type === 'Expense'),
     creditRows: creditPurchases(db).filter((r) => inReportRange(db, r, site, range.from, range.to, range.shiftIds)),
-    money: moneyFlow(db, site, range),
   };
 }
 export type DailyReport = ReturnType<typeof dailyReport>;

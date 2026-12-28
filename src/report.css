@@ -273,10 +273,6 @@
   font-variant-numeric: tabular-nums
 }
 
-.sheet-after {
-  margin-top: 12px
-}
-
 .payment-lines {
   padding: 0 20px 20px
 }
@@ -287,11 +283,6 @@
 }
 
 .ledger-total { padding-top: 16px }
-
-.report-sheet .money-strip {
-  border: 1px solid var(--border);
-  border-radius: 6px
-}
 
 @media(max-width:1100px) {
   .money-strip,
@@ -451,20 +442,35 @@
 }
 
 .plan-table th:first-child,
-.plan-table .plan-ahead td,
-.plan-table .plan-ahead td:first-child {
+.plan-table .plan-open td,
+.plan-table .plan-open td:first-child {
   background: var(--raised)
+}
+
+/* Not final yet: quieter than the finished days. */
+.plan-table .plan-open td {
+  border-top: 1px dashed var(--control-border);
+  border-bottom: 1px dashed var(--control-border);
+  color: var(--muted)
+}
+
+.plan-table .plan-open strong {
+  font-weight: 400;
+  color: inherit
+}
+
+.plan-table .plan-open td:first-child strong {
+  font-weight: 600;
+  color: var(--text)
+}
+
+.plan-table .plan-open td:first-child small {
+  color: var(--amber)
 }
 
 .plan-table td small {
   display: block;
   color: var(--muted)
-}
-
-.plan-table .text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px
 }
 
 /* The date stands still on that side, so only the far side fades. */

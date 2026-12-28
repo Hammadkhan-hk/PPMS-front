@@ -8,7 +8,7 @@ import { Badge, PageHeading } from '@/components/ui/Display';
 import { RollingFigure } from '@/components/ui/RollingFigure';
 import { Select } from '@/components/ui/Select';
 import { CashLines } from '../CashLines';
-import { MoneyStrip, StockTable } from '../StockSummary';
+import { StockTable } from '../StockSummary';
 import type { PageProps } from './shared';
 import { inEnglish, t } from '@/lib/i18n';
 
@@ -117,8 +117,6 @@ function Sheet({ db, report }: { db: Row; report: DailyReport }) {
         </section>
         <section aria-label={t('Cash in hand')}><h3>{t('Cash in hand')}</h3><CashLines cash={report.cash} /></section>
       </div>
-      <section aria-label={t('Cash and bank')}><h3>{t('Cash and bank')}</h3><MoneyStrip flow={report.money} />
-        {report.fuelSales > 0 && <p className="sheet-none sheet-after">{t('Cash from fuel is counted here once a Fuel Collection is recorded.')}</p>}</section>
     </article>
   );
 }

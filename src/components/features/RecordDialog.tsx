@@ -3,7 +3,6 @@ import { Check, Clock } from 'lucide-react';
 import { liters, money, number, type Row } from '@/lib/api/model';
 import { expenseGroups, expenseHints, needsDescription, pastDescriptions } from '@/lib/api/cash';
 import { closingChecklist, creditChoices, fuelSales, hasHistory, nextShiftDate, priceAt, priceText, shiftContents, siteStock, tankLevels, unbilledDeliveries } from '@/lib/api/operations';
-import { firstPlanDay } from '@/lib/api/orderPlan';
 import { allowedTransactionTypes, isManager, isSuperAdmin, roleName } from '@/lib/api/permissions';
 import { addDays, formatDate, today } from '@/lib/utils';
 import { Badge, Details, FormError } from '@/components/ui/Display';
@@ -36,7 +35,7 @@ const titles: Record<string, string> = {
   Price: 'Change price', Reading: 'Record meter reading', DIP: 'Record tank dip', NFR: 'Bill rent', 'Rent payment': 'Collect rent',
   Sale: 'Record lubricant sale', Transaction: 'Add transaction', 'Credit purchase': 'Add credit purchase', Profile: 'Edit profile', Password: 'Change password', 'Reset password': 'Set new password',
   Vehicle: 'Add vehicle', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction',
-  'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request', 'Fuel order': 'Plan an order',
+  'Delete shift': 'Delete this shift?', 'Ask to delete shift': 'Ask to delete this shift', 'Decline deletion': 'Decline the request',
 };
 const submitLabels: Record<string, string> = {
   Price: 'Change price', 'Open shift': 'Open shift', 'Close shift': 'Close shift', Reopen: 'Reopen shift', Void: 'Void transaction', Password: 'Change password', 'Reset password': 'Set password',
@@ -287,9 +286,6 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', (shift?.date ?? today()).slice(0, 7))}
         {field('Due date', 'due', 'date', shift?.date ?? today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;
       case 'Rent payment': return <><div className="form-summary">{t('Still owed: {0}', money(row.amount - row.received))}</div>{field('Amount (PKR)', 'amount', 'number')}{accountField()}</>;
-      case 'Fuel order': return <><div className="form-summary"><strong>{product(row.product).name}</strong><p>{site}</p></div><input type="hidden" name="product" value={row.product} />
-        {field('Day', 'date', 'date', '', { min: firstPlanDay(db, site, today()), max: addDays(today(), 60) })}{field('Litres to order', 'qty', 'number', '', { hint: 'Enter 0 to take the order away.' })}
-        <p className="helper">{t('A planned order does not change tank stock. Stock goes up when the delivery is received.')}</p></>;
       case 'Open shift': return openShiftFields();
       case 'Delete shift': case 'Ask to delete shift': return deleteShiftFields();
       case 'Decline deletion': return <><p>{t('{0} asked to delete the shift for {1} at {2}. The shift stays as it is.', row.by, formatDate(row.date), row.site)}</p>{field('Reason', 'notes', 'text', '', { optional: true, hint: 'Your manager sees this.' })}</>;

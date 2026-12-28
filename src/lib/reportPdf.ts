@@ -11,8 +11,12 @@ import { formatDate, formatTime, plural } from './utils';
 const ink = '#142C30', muted = '#506461', line = '#d5e0dc', tint = '#e8f0ec', petrol = '#006C5C', gain = '#326442', loss = '#a13f35';
 const edge = 14, width = 210 - edge * 2, bottom = 297 - 16;
 /** Where tables start on the pages after the first, below the heading. */
-const pageTop = 41;
+const pageTop = 43;
 const font = 'OpenSans';
+/** How open the tables are: 1 is the easiest to read, less puts more on a page. */
+const spaces = [1, 0.8, 0.62, 0.45];
+const sizeAt = (space: number) => (space === 1 ? 9.5 : space > 0.7 ? 9 : space > 0.5 ? 8.5 : 8), padAt = (space: number) => 2.1 * space;
+const rowAt = (space: number) => sizeAt(space) * 0.41 + padAt(space) * 2;
 
 /** jsPDF wants the font as text. */
 async function fontText(file: string) {
@@ -32,15 +36,15 @@ async function logo() {
   return canvas.toDataURL('image/png');
 }
 
-const signed = (litres: number | null) => (litres == null ? 'Not measured' : (litres > 0 ? '+' : '') + number(litres));
+const signed = (litres: number | null) => (litres == null ? 'No dip' : (litres > 0 ? '+' : '') + number(litres));
 const tone = (litres: number | null) => (!litres ? ink : litres > 0 ? gain : loss);
 const right = (content: string, more: object = {}): CellInput => ({ content, styles: { halign: 'right', ...more } });
 
 export async function buildDailyReport(report: DailyReport) {
   const [regular, bold, mark] = await Promise.all([fontText('OpenSans-Regular.ttf'), fontText('OpenSans-Semibold.ttf'), logo(), loadNameFont(JSON.stringify(report))]);
   return inEnglish(() => {
-    // Everything but the nozzle readings belongs on the first page, so the rows move closer together when they have to.
-    for (const space of [1, 0.8, 0.6, 0.45]) {
+    // The money belongs on the first page, so the rows move closer together when they have to.
+    for (const space of spaces) {
       const { doc, onePage } = draw(report, regular, bold, mark, space);
       if (onePage) return doc;
     }
@@ -67,68 +71,57 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string, 
     doc.setDrawColor(petrol).setLineWidth(0.6).line(edge, 26, 210 - edge, 26);
   };
   heading();
-  const siteLines: string[] = doc.setFont(font, 'bold').setFontSize(13).splitTextToSize(report.site, 74);
-  write(siteLines, edge, 34, 13, ink, 'bold');
-  write(formatDate(report.date), edge, 34 + siteLines.length * 5.6, 10, muted);
+  const siteLines: string[] = doc.setFont(font, 'bold').setFontSize(15).splitTextToSize(report.site, width);
+  write(siteLines, edge, 35.5, 15, ink, 'bold');
+  let y = 35.5 + (siteLines.length - 1) * 6.5 + 7.5;
   const times = report.shifts.map((s) => `${formatTime(s.start)} to ${s.end ? formatTime(s.end) : 'now'}`);
-  const facts: [string, string][] = [['Manager', report.managers], [report.shifts.length > 1 ? 'Shifts' : 'Shift', times.join(', ')], ['Status', report.open ? 'Open, figures can change' : 'Closed']];
-  let factLine = 34;
-  for (const [label, value] of facts) {
-    const text: string[] = doc.setFont(font, 'normal').setFontSize(9).splitTextToSize(value, 72);
-    write(label, 104, factLine, 9, muted);
-    write(text, 124, factLine, 9);
-    factLine += text.length * 4.6 + 0.6;
-  }
-  let y = Math.max(factLine, 40 + siteLines.length * 5.6) + 3;
+  const facts: [string, string][] = [['Date', formatDate(report.date)], ['Manager', report.managers], [report.shifts.length > 1 ? 'Shifts' : 'Shift', times.join(', ')], ['Status', report.open ? 'Open, figures can change' : 'Closed']];
+  const deepest = Math.max(...facts.map(([label, value], i) => {
+    const text: string[] = doc.setFont(font, 'normal').setFontSize(9.5).splitTextToSize(value, width / 4 - 4);
+    write(label, edge + i * (width / 4), y, 8, muted);
+    write(text, edge + i * (width / 4), y + 4.8, 9.5);
+    return text.length;
+  }));
+  y += 4.8 + (deepest - 1) * 4 + 5;
 
   // Main figures
   const figures: [string, string][] = [['Income', money(report.total)], ['Expenses', money(report.expenses)], ['Credit parties', money(report.cash.credit)], ['Cash in hand', money(report.cash.inHand)], ['Fuel sold', number(report.volume) + ' L']];
-  doc.setFillColor(tint).roundedRect(edge, y, width, 17, 1.6, 1.6, 'F');
+  doc.setFillColor(tint).rect(edge, y, width, 18, 'F');
+  const cell = width / figures.length;
+  // One size for all of them, small enough for the longest.
+  let figureSize = 12;
+  while (figureSize > 6 && figures.some(([, value]) => doc.setFont(font, 'bold').setFontSize(figureSize).getTextWidth(value) > cell - 6)) figureSize -= 0.5;
   figures.forEach(([label, value], i) => {
-    const x = edge + 4 + i * (width / figures.length), room = width / figures.length - 6;
-    write(label, x, y + 6, 8, muted);
-    let size = 11.5;
-    while (size > 6 && doc.setFont(font, 'bold').setFontSize(size).getTextWidth(value) > room) size -= 0.5;
-    write(value, x, y + 12.5, size, ink, 'bold');
+    const x = edge + 3.5 + i * cell;
+    if (i) doc.setDrawColor(line).setLineWidth(0.3).line(edge + i * cell, y + 3.5, edge + i * cell, y + 14.5);
+    write(label, x, y + 6.6, 8, muted);
+    write(value, x, y + 13.2, figureSize, ink, 'bold');
   });
-  y += 18.5 + 6.5 * space;
+  y += 18 + 5 + 5 * space;
 
-  const size = space < 0.6 ? 7.5 : space < 1 ? 8 : 8.5, pad = 1.7 * space, gap = 5 + 5 * space;
-  const room = (need: number) => {
-    if (y + need > bottom) { doc.addPage(); y = pageTop; }
-  };
+  let size = sizeAt(space), pad = padAt(space), gap = 6 + 5 * space;
   const section = (title: string, need = 24) => {
-    room(need);
-    write(title, edge, y, 11.5, ink, 'bold');
-    y += 2.5;
+    if (y + need > bottom) { doc.addPage(); y = pageTop; }
+    write(title, edge, y, 12, petrol, 'bold');
+    y += 2.8;
   };
   type Options = Parameters<typeof autoTable>[1];
   const table = (options: Options) => {
     autoTable(doc, {
       startY: y, margin: { left: edge, right: edge, top: pageTop - 2, bottom: 18 }, theme: 'plain', rowPageBreak: 'avoid',
-      styles: { font, fontSize: size, textColor: ink, cellPadding: { top: pad, bottom: pad, left: 2, right: 2 }, lineColor: line, lineWidth: { bottom: 0.2 }, valign: 'middle', overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', textColor: muted, fontSize: size - 0.5, fillColor: tint }, footStyles: { fontStyle: 'bold', fillColor: tint }, showFoot: 'lastPage',
+      styles: { font, fontSize: size, textColor: ink, cellPadding: { top: pad, bottom: pad, left: 2.5, right: 2.5 }, lineColor: line, lineWidth: { bottom: 0.2 }, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', textColor: ink, fontSize: size - 0.5, fillColor: tint }, footStyles: { fontStyle: 'bold', lineColor: ink, lineWidth: { top: 0.35, bottom: 0.35 } }, showFoot: 'lastPage',
       ...options,
     });
     y = (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + gap;
   };
+  const lines = (count: number) => 2.8 + (count + 1) * (size * 0.41 + pad * 2);
+  // The widths after the first column, which takes the rest. Amounts have the same width, so they stand under each other.
+  const wide = (...widths: number[]) => Object.fromEntries([width - widths.reduce((all, one) => all + one, 0), ...widths].map((cellWidth, i) => [i, { cellWidth }]));
 
-  const { stock, totals } = report;
-  section('Tank stock in litres');
-  table({
-    head: [['Tank', 'Product', right('Opening'), right('Received'), right('Sold and testing'), right('Closing'), right('Gain or loss'), right('% of sales')]],
-    body: stock.map((t): RowInput => [{ content: t.name, styles: { fontStyle: 'bold' } }, t.productName, right(number(t.opening)), right(number(t.received)), right(number(t.sold)), right(number(t.closing) + (t.measured ? '' : ' *')),
-      right(signed(t.variance), { textColor: tone(t.variance), fontStyle: 'bold' }), right(t.percent == null ? '—' : (t.percent > 0 ? '+' : '') + t.percent.toFixed(2) + '%')]),
-    foot: stock.length > 1 ? [['All tanks', '', right(number(totals.opening)), right(number(totals.received)), right(number(totals.sold)), right(number(totals.closing)), right(signed(totals.variance), { textColor: tone(totals.variance) }), '']] : undefined,
-  });
-  if (stock.some((t) => !t.measured)) {
-    write('* Expected stock. This tank has no dip yet.', edge, y - gap + 4.5, 8, muted);
-    y += 4.5;
-  }
-
-  const lines = (count: number) => 2.5 + (count + 1) * (size * 0.41 + pad * 2);
   section('Sales by product', lines(report.salesLines.length + 1));
   table({
+    columnStyles: wide(50, 42),
     head: [['Product', right('Quantity'), right('Amount')]],
     body: report.salesLines.map((sale): RowInput => [sale.name, right(sale.quantity), right(money(sale.amount))]),
     foot: [['Total sales', '', right(money(report.total))]],
@@ -136,59 +129,63 @@ function draw(report: DailyReport, regular: string, bold: string, mark: string, 
 
   section('Expenses', lines(Math.min(6, report.expenseRows.length + 1)));
   table({
+    columnStyles: wide(48, 30, 42),
     head: [['Description', 'Type of expense', 'Reference', right('Amount')]],
-    body: report.expenseRows.length ? report.expenseRows.map((e: Row): RowInput => [e.party || '—', e.category || 'Other', e.reference || '—', right(money(e.amount))]) : [[{ content: 'No expenses were recorded.', colSpan: 4 }]],
+    body: report.expenseRows.length ? report.expenseRows.map((e: Row): RowInput => [e.party || '—', e.category || 'Other', e.reference || '—', right(money(e.amount))]) : [[{ content: 'No expenses were recorded.', colSpan: 4, styles: { textColor: muted } }]],
     foot: report.expenseRows.length > 1 ? [['Total expenses', '', '', right(money(report.expenses))]] : undefined,
   });
 
   section('Credit parties', lines(Math.min(6, report.creditRows.length + 1)));
   table({
+    columnStyles: wide(42, 28, 28, 42),
     head: [['Customer', 'Product', right('Quantity'), right('Rate'), right('Amount')]],
-    body: report.creditRows.length ? report.creditRows.map((r: Row): RowInput => [r.customerName, r.productName, right(r.packs ? plural(r.packs, 'pack') : number(r.litres) + ' L'), right(money(r.rate)), right(money(r.amount))]) : [[{ content: 'Nobody bought on credit.', colSpan: 5 }]],
+    body: report.creditRows.length ? report.creditRows.map((r: Row): RowInput => [r.customerName, r.productName, right(r.packs ? plural(r.packs, 'pack') : number(r.litres) + ' L'), right(money(r.rate)), right(money(r.amount))]) : [[{ content: 'Nobody bought on credit.', colSpan: 5, styles: { textColor: muted } }]],
     foot: report.creditRows.length > 1 ? [['Total on credit', '', '', '', right(money(report.cash.credit))]] : undefined,
   });
 
-  // Side by side, each in half of the page.
-  const cash = cashLines(report.cash), flow = report.money, half = (width - 8) / 2, second = edge + half + 8;
-  room(lines(Math.max(cash.length + 1, 7)) + 6);
-  const top = y;
-  section('Cash in hand', 0);
+  const cash = cashLines(report.cash);
+  section('Cash in hand', lines(cash.length));
   table({
-    margin: { left: edge, top: pageTop - 2, bottom: 18 }, tableWidth: half,
-    body: cash.slice(0, -1).map((line): RowInput => [line.label, right(money(line.amount), { cellWidth: 32 })]),
-    foot: [['Cash in hand', right(money(report.cash.inHand))]],
+    columnStyles: wide(42),
+    body: cash.slice(0, -1).map((line): RowInput => [line.label, right(money(line.amount))]),
+    foot: [['Cash in hand', right(money(report.cash.inHand))]], footStyles: { fontStyle: 'bold', fontSize: size + 1, fillColor: petrol, textColor: '#ffffff', lineWidth: 0 },
   });
-  const left = y;
-  y = top;
-  write('Cash and bank', second, y, 11.5, ink, 'bold');
-  y += 2.5;
-  table({
-    margin: { left: second, top: pageTop - 2, bottom: 18 }, tableWidth: half,
-    body: [['Opening balance', right(money(flow.opening))], ['Money in', right(money(flow.moneyIn), { textColor: gain })], ['Money out', right(money(flow.moneyOut), { textColor: loss })],
-      [{ content: 'Closing balance', styles: { fontStyle: 'bold', fillColor: tint } }, right(money(flow.closing), { fontStyle: 'bold', fillColor: tint })], ['Held in cash', right(money(flow.cash))], ['Held in bank', right(money(flow.bank))]],
-  });
-  if (report.fuelSales > 0) {
-    const note: string[] = doc.setFont(font, 'normal').setFontSize(7.5).splitTextToSize('Cash from fuel is counted here once a Fuel Collection is recorded.', half);
-    write(note, second, y - gap + 4.5, 7.5, muted);
-    y += note.length * 3.2;
-  }
-  y = Math.max(left, y);
   const onePage = doc.getNumberOfPages() === 1 && y - gap <= bottom;
 
-  // Last, and not split over two pages when it fits on one.
-  section('Nozzle readings', Math.min(bottom - pageTop, lines(1 + stock.reduce((rows, t) => rows + 1.3 + Math.max(1, t.meters.length), 0))));
+  // The fuel has its own page: the readings, then the tanks, then room for the stamp and the signature.
+  const { stock, totals } = report, signLine = bottom - 9, signRoom = 28;
+  const readingRows = stock.reduce((rows, t) => rows + 1.2 + Math.max(1, t.meters.length), 2), stockLines = stock.length + 2;
+  const fuelSpace = spaces.find((s) => pageTop + 5.6 + (readingRows + stockLines) * rowAt(s) + 6 + 5 * s + 10 <= signLine - signRoom) ?? 0.8;
+  size = sizeAt(fuelSpace); pad = padAt(fuelSpace); gap = 6 + 5 * fuelSpace;
+  doc.addPage();
+  y = pageTop;
+  section('Meter readings');
   table({
+    columnStyles: wide(26, 26, 20, 24, 25, 35),
     head: [['Nozzle', right('Opening'), right('Closing'), right('Testing'), right('Sold (L)'), right('Rate'), right('Amount')]],
     body: stock.flatMap((t): RowInput[] => [
-      [{ content: `${t.name} (${t.productName})`, colSpan: 7, styles: { fontStyle: 'bold', textColor: petrol, cellPadding: { top: pad + 1.3, bottom: pad, left: 2, right: 2 } } }],
-      ...(t.meters.length ? t.meters.map((m): RowInput => [m.name, right(number(m.opening)), right(number(m.closing)), right(number(m.testing)), right(number(m.net)), right(money(m.rate)), right(money(m.amount))]) : [[{ content: 'No readings yet.', colSpan: 7 }]]),
+      [{ content: `${t.name} (${t.productName})`, colSpan: 7, styles: { fontStyle: 'bold', textColor: petrol, cellPadding: { top: pad + 1, bottom: pad, left: 2.5, right: 2.5 } } }],
+      ...(t.meters.length ? t.meters.map((m): RowInput => [m.name, right(number(m.opening)), right(number(m.closing)), right(number(m.testing)), right(number(m.net)), right(money(m.rate)), right(money(m.amount))]) : [[{ content: 'No readings yet.', colSpan: 7, styles: { textColor: muted } }]]),
     ]),
     foot: [['Total fuel', '', '', '', right(number(report.volume)), '', right(money(report.fuelSales))]],
   });
 
+  section('Tank stock in litres', Math.min(bottom - pageTop, lines(stock.length + 1)));
+  table({
+    columnStyles: wide(20, 23, 21, 23, 24, 23, 20),
+    head: [['Tank', 'Product', right('Opening'), right('Received'), right('Sold and testing'), right('Closing'), right('Gain or loss'), right('% of sales')]],
+    body: stock.map((t): RowInput => [{ content: t.name, styles: { fontStyle: 'bold' } }, t.productName, right(number(t.opening)), right(number(t.received)), right(number(t.sold)), right(number(t.closing) + (t.measured ? '' : ' *')),
+      right(signed(t.variance), { textColor: tone(t.variance), fontStyle: 'bold' }), right(t.percent == null ? '—' : (t.percent > 0 ? '+' : '') + t.percent.toFixed(2) + '%')]),
+    foot: stock.length > 1 ? [['All tanks', '', right(number(totals.opening)), right(number(totals.received)), right(number(totals.sold)), right(number(totals.closing)), right(signed(totals.variance), { textColor: tone(totals.variance) }), '']] : undefined,
+  });
+  if (stock.some((t) => !t.measured)) {
+    write('* Expected stock. This tank has no dip yet.', edge, y - gap + 4.8, 8, muted);
+    y += 5;
+  }
+
   // At the bottom of the last page: two lines, with empty room above them for the stamp and the signature.
-  const signLine = bottom - 9, signWidth = 56;
-  if (y - gap > signLine - 28) doc.addPage();
+  const signWidth = 56;
+  if (y - gap > signLine - signRoom) doc.addPage();
   doc.setDrawColor(muted).setLineWidth(0.25).line(edge, signLine, edge + signWidth, signLine).line(210 - edge - signWidth, signLine, 210 - edge, signLine);
   write('Site stamp', edge, signLine + 5, 9, muted);
   write('Site manager signature', 210 - edge, signLine + 5, 9, muted, 'normal', 'right');

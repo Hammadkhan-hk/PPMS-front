@@ -15,7 +15,7 @@ To change a role, edit the table here first, then `src/lib/api/permissions.ts`, 
 | Tanks and nozzles setup | Full | Full | Full, own site |
 | Move a nozzle that already has a reading in the open shift | Yes | Yes | No, asks an admin or closes the shift |
 | Meter readings (one by one or all at once) and tank dips | Full | Full | Add and edit while the shift is open |
-| Order planning: sales and stock by day, planned orders | Full | Full | Own site |
+| Order planning: sales and stock by day | Full | Full | Own site |
 | Open and close shift, with a new price if it changed | Any day from the last shift to today | Any day from the last shift to today | Own site, days in order |
 | Delete the last shift a site opened | Yes | Yes | Ask an admin |
 | See deleted shifts | Yes | Only the line in Change History | No |

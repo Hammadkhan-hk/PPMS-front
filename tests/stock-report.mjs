@@ -37,17 +37,18 @@ const db = {
 };
 
 // One shift: testing is not a sale, but it left the tank.
-let r = dailyReport(db, 'A', day, 's1'), [one, two] = r.stock;
+const accounts = (...shifts) => moneyFlow(db, 'A', { from: day, to: day, shiftIds: new Set(shifts) });
+let r = dailyReport(db, 'A', day, 's1'), [one, two] = r.stock, flow = accounts('s1');
 assert.deepEqual([one.opening, one.received, one.sold, one.closing, one.variance, one.percent.toFixed(2)], [13791, 0, 691, 13153, 53, '8.24']);
 assert.deepEqual([two.sold, two.variance, two.percent], [0, -20, null], 'a loss with no sales has no percentage');
 assert.deepEqual(one.meters.map((m) => m.name), ['N2', 'N10'], 'nozzles in number order');
 assert.deepEqual(r.stock.map((t) => t.id), ['T1', 'T2'], 'an unused tank that is turned off, and other sites, are left out');
-assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.closing], [6000, 207, 0, 6207]);
+assert.deepEqual([flow.opening, flow.moneyIn, flow.moneyOut, flow.closing], [6000, 207, 0, 6207]);
 
 // Second shift only, then the whole day. The first shift is part of the second one's opening balance.
-r = dailyReport(db, 'A', day, 's2');
+r = dailyReport(db, 'A', day, 's2'); flow = accounts('s2');
 assert.deepEqual([r.stock[0].opening, r.stock[0].received, r.stock[0].sold, r.stock[0].variance, r.stock[0].dipMm], [13153, 500, 110.1, -42.9, 1500]);
-assert.deepEqual([r.money.opening, r.money.moneyIn, r.money.moneyOut, r.money.closing, r.money.cash, r.money.bank], [6207, 20, 5, 6222, 920, 5302], 'a transfer between own accounts is neither in nor out, and an expense comes off the sale, not an account');
+assert.deepEqual([flow.opening, flow.moneyIn, flow.moneyOut, flow.closing, flow.cash, flow.bank], [6207, 20, 5, 6222, 920, 5302], 'a transfer between own accounts is neither in nor out, and an expense comes off the sale, not an account');
 r = dailyReport(db, 'A', day);
 assert.deepEqual([r.shifts.length, r.stock[0].opening, r.stock[0].closing, r.stock[0].variance, r.totals.variance, r.managers], [2, 13791, 13500, 10.1, -9.9, 'Nazar, Ali']);
 assert.deepEqual([r.expenses, r.expenseRows.length, r.cash.inHand], [50, 1, r.total - 50 - 10]);

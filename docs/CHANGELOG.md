@@ -1,5 +1,13 @@
 # PPMS change history
 
+## 2026-12-29 — Daily report without cash and bank
+- The Cash and bank section is gone from the daily report and its PDF. It repeated the balances of the Accounts page. Cash in hand stays.
+- In the PDF, tank stock is below the meter readings on the last page. The text is larger, the amounts stand under each other and the totals are clearer. No database change.
+
+## 2026-12-29 — Order Planning without orders
+- A day shows only once its shift is opened. The day of an open shift is marked "Shift open, running" and starts from its opening stock.
+- The order column, the Plan an order button and its form are gone. No database change.
+
 ## 2026-12-29 — Daily report PDF
 - The nozzle readings are the last table of the PDF. Tank stock, sales, expenses, credit parties, cash in hand, and cash and bank are together on the first page. Every page has the heading and its page number, and the last page ends with lines for the site stamp and the site manager's signature. The figures are the same. No database change.
 

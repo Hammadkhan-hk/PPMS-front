@@ -156,7 +156,7 @@ export default function PPMSAppView() {
     if (kind === 'Organization' && isNew) void switchOrganization(id);
     setDialog(null);
     if (kind === 'User' && isNew) return void sendWelcome(id, t('User added.') + ' ');
-    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined', 'Fuel order': 'Order saved' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? t('{0} is closed. Next, open the shift for {1}.', formatDate(day), formatDate(addDays(day, 1))) : t('Saved to {0}', formatDate(day))) : t('Saved')), day ? 7000 : undefined);
+    notify(({ 'Delete shift': 'Shift deleted', 'Ask to delete shift': 'Request sent to your admin', 'Decline deletion': 'Request declined' } as Record<string, string>)[kind] || (day ? (kind === 'Close shift' ? t('{0} is closed. Next, open the shift for {1}.', formatDate(day), formatDate(addDays(day, 1))) : t('Saved to {0}', formatDate(day))) : t('Saved')), day ? 7000 : undefined);
   }
   function exportRows(name: string, rows: Row[]) {
     if (!rows.length) return notify(t('There is nothing to export'));

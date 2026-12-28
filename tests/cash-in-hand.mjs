@@ -66,8 +66,9 @@ for (const [method, inDrawer] of [['Cash', 500], ['Bank', 0]]) {
 assert.equal(balance(db, db.accounts[0]), 1000 + 500 + 300 + 300 + 5);
 const report = dailyReport(db, 'A', '2026-12-12', 's2');
 assert.deepEqual([report.expenseRows.length, report.creditRows.length, report.cash.inHand], [2, 3, cash.inHand]);
-assert.equal(report.money.opening, 1005); assert.equal(report.money.moneyOut, 0);
-assert.equal(moneyFlow(db, 'A', { from: '2026-12-13', to: '2026-12-13' }).opening, report.money.closing);
+const flow = moneyFlow(db, 'A', { ...day, shiftIds: new Set(['s2']) });
+assert.equal(flow.opening, 1005); assert.equal(flow.moneyOut, 0);
+assert.equal(moneyFlow(db, 'A', { from: '2026-12-13', to: '2026-12-13' }).opening, flow.closing);
 
 assert.deepEqual(creditPurchases(db).filter((r) => r.shift === 's2' && r.status !== 'Void').map((r) => [r.customerName, r.productName, r.litres, r.packs, r.amount]), [['Ali', 'Petrol', 20, 0, 1000], ['Ali', 'Petrol', 5, 0, 250], ['Ali', 'Oil', 0, 2, 1000]]);
 
