@@ -254,7 +254,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
       case 'Vehicle': return <>{field('Registration number', 'registration')}{select('Vehicle type', 'type', choices(['Truck', 'Bus', 'Van', 'Car', 'Motorcycle']), 'Truck')}{field('Driver', 'driver', 'text', '', { optional: true })}{field('Driver phone', 'phone', 'tel', '', { optional: true })}</>;
       case 'Account': return <>{field('Account name', 'name')}{select('Type', 'type', choices(['Cash', 'Bank']), 'Cash')}
         {values.type === 'Bank' && <>{field('Bank', 'bank')}{field('Account number or IBAN', 'number')}</>}{siteField()}{!row.id && field('Opening balance (PKR)', 'opening', 'number', 0)}</>;
-      case 'Facility': return <>{field('Facility name', 'name')}{select('Type', 'type', choices(['Shopping Mart', 'Service Center', 'ATM', 'Car Wash', 'Kiosk', 'Advertising Space', 'Other']), row.type)}{siteField()}
+      case 'Facility': return <>{field('Facility name', 'name')}{select('Type', 'type', choices(['Car Wash', 'Mart', 'Tire Shop', 'Kulfi Shop', 'Other']), row.type)}{siteField()}
         {field('Tenant', 'tenant', 'text', '', { optional: true })}{field('Monthly rent (PKR)', 'rent', 'number', 0)}{field('Agreement starts', 'start', 'date', today())}
         {field('Agreement ends', 'end', 'date', addDays(today(), 365))}{field('Rent due day of the month', 'due', 'number', 5, { whole: true })}{notes}</>;
       case 'Nozzle': return <>{field('Nozzle name', 'name')}{siteField()}{select('Tank', 'tank', tankOptions, row.tank, 'This site has no tanks. Add a tank first.')}

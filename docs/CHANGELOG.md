@@ -1,5 +1,8 @@
 # PPMS change history
 
+## 2026-12-28 — Facility types
+- A facility is now a Car Wash, Mart, Tire Shop, Kulfi Shop or Other. The earlier types are gone. No database change.
+
 ## 2026-12-28 — Order planning
 Needs the database migration `20261228002941_order_planning.sql`, applied before the app goes live and after `20261228002823_expense_types.sql`.
 - New Order Planning page under Stock Reconciliation, for every role: each fuel's stock, order, received, day sales, dip, remaining, days of stock left, and gain or loss by day, as in the pump's Order Planning sheet. Tanks of the same fuel are added together.

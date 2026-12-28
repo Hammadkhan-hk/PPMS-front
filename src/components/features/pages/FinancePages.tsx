@@ -73,7 +73,7 @@ export function FacilitiesPage({ page }: { page: PageProps }) {
   const facilities = listed(page, db.facilities);
   const bills = db.nfr.filter((r: Row) => (page.site === 'All Sites' || r.site === page.site) && r.status !== 'Void');
   return <>
-    <PageHeading title="NFR Management" note="Car washes, shops, ATMs and other space rented out at your stations.">
+    <PageHeading title="NFR Management" note="Car washes, shops and other space rented out at your stations.">
       <ExportButton onClick={() => page.exportRows('facilities', facilities)} />
       <AddButton page={page} kind="Facility" label="Add facility" />
     </PageHeading>
