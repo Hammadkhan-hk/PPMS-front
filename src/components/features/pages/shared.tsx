@@ -1,4 +1,4 @@
-import { CalendarDays, Download, Eye, Pencil, Plus, Power, Search } from 'lucide-react';
+import { CalendarDays, Download, Eye, Info, Pencil, Plus, Power, Search } from 'lucide-react';
 import { number, type Row } from '@/lib/api/model';
 import { canUse } from '@/lib/api/permissions';
 import type { FormDialog } from '../RecordDialog';
@@ -99,12 +99,12 @@ export function RowActions({ page, row, kind, table, canDisable, children }: { p
 export function TwoLines({ main, small }: { main: React.ReactNode; small?: React.ReactNode }) {
   return <><strong>{main}</strong>{small && <small className="block muted">{small}</small>}</>;
 }
-/** Dip against expected stock: green for a gain, red for a loss. */
+/** Dip against expected stock: green for a gain, red for a loss. The banner in the form is plain information, because a small difference is not a mistake. */
 export function GainLoss({ litres, banner }: { litres: number; banner?: boolean }) {
   // Litres have three decimals. Rounding there removes the tiny errors computers make when subtracting.
   const value = Math.round(litres * 1000) / 1000 || 0;
   const tone = value > 0 ? 'gain' : value < 0 ? 'loss' : 'even';
-  if (banner) return <p role="status" className={'dip-result ' + tone}>{value > 0 ? t('Gain of') + ' ' : value < 0 ? t('Loss of') + ' ' : t('No gain or loss')}{value ? <strong>{t('{0} L', number(Math.abs(value)))}</strong> : null}</p>;
+  if (banner) return <p role="status" className="dip-result"><Info size={17} aria-hidden="true" /><span>{value > 0 ? t('Gain of') + ' ' : value < 0 ? t('Loss of') + ' ' : t('No gain or loss')}{value ? <strong>{t('{0} L', number(Math.abs(value)))}</strong> : null}</span></p>;
   return <strong className={'gain-loss ' + tone}>{t('{0} L', signed((value > 0 ? '+' : '') + number(value)))}</strong>;
 }
 export const status = (row: Row) => <Badge>{row.status || 'Active'}</Badge>;

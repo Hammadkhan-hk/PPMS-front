@@ -1,5 +1,13 @@
 # PPMS change history
 
+## 2026-12-29 — Lubricant sales without an account
+Needs the database migration `20261228213433_sale_without_account.sql`, applied before the app goes live.
+- Record lubricant sale no longer asks for an account. The sale goes into the sale of the shift and the sales by product, and does not change an account balance. Sales saved before keep their account.
+- A sale paid by bank is still taken off cash in hand.
+
+## 2026-12-29 — Gain or loss while recording a dip
+- The Record tank dip form shows the gain or loss as plain information with an info icon, no longer in a red or green box. The tank cards and reports keep their colours. No database change.
+
 ## 2026-12-29 — Moving a nozzle during a shift
 Needs the database migration `20261228211415_move_nozzle.sql`, applied before the app goes live.
 - Super Admins and Admins can move a nozzle to another tank after a reading was recorded in the open shift. The reading moves too: tank stock, fuel and rate are corrected. Closed shifts do not change.

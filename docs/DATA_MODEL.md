@@ -32,7 +32,7 @@ The app keeps the shorter names it already used. `workspace()` translates them.
 | transactions | transactions, fuel_credit_sales, supplier_bills | shift, then account, customer, meter reading, supplier or delivery by type |
 | fuelOrders | fuel_orders, one per site, fuel and day | site, product |
 | receipts | fuel_deliveries, lubricant_deliveries | shift, tank or product, supplier |
-| sales | lubricant_sales | shift, product, account or customer |
+| sales | lubricant_sales | shift, product, customer when on credit (account only on sales before 2026-12-29) |
 | products.stockBySite | lubricant_adjustments, with deliveries and sales | site, product |
 | accounts | accounts | site |
 | facilities | facilities | site |

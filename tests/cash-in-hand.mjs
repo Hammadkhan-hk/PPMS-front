@@ -55,6 +55,13 @@ const later = { ...db, rentPayments: [...db.rentPayments, { id: 'r2', site: 'A',
 assert.equal(cashInHand(later, 'A', { from: '2026-12-13', to: '2026-12-13' }).earlierRent, 500);
 assert.equal(cashInHand(later, 'A', { from: '2026-12-12', to: '2026-12-13' }).notInCash, 500, 'paid in full within the dates: only the bank sale is left');
 
+// A lubricant sale without an account: part of the sale, in the drawer when paid in cash, and in no balance.
+for (const [method, inDrawer] of [['Cash', 500], ['Bank', 0]]) {
+  const more = { ...db, sales: [...db.sales, { id: 'l5', site: 'A', shift: 's2', product: 'oil', qty: 1, rate: 500, method }] }, now = cashInHand(more, 'A', day);
+  assert.deepEqual([now.income - cash.income, now.inHand - cash.inHand, now.credit], [500, inDrawer, cash.credit], method);
+  assert.deepEqual(more.accounts.map((a) => balance(more, a)), db.accounts.map((a) => balance(db, a)));
+}
+
 // An expense never touches an account. A payment does, on its own day.
 assert.equal(balance(db, db.accounts[0]), 1000 + 500 + 300 + 300 + 5);
 const report = dailyReport(db, 'A', '2026-12-12', 's2');

@@ -282,7 +282,7 @@ export function RecordDialog({ dialog, db, full, account, organizationId, sites,
         const lubricants = db.products.filter((p: Row) => p.category === 'Lubricant' && p.status === 'Active');
         return <>{siteField()}{select('Product', 'product', lubricants.map((p: Row) => ({ id: p.id, name: p.name, note: t('{0}, {1} in stock', p.pack || t('Pack'), siteStock(p, site)) })))}{field('Packs sold', 'qty', 'number', 1, { whole: true })}
           {chosen.id && <div className="form-summary">{t('Total: {0}', money(priceAt(chosen, site) * Number(values.qty ?? 1)))}</div>}{select('Paid by', 'method', choices(['Cash', 'Bank', 'Credit']), 'Cash')}
-          {values.method === 'Credit' ? customerField() : accountField()}{notes}</>;
+          {values.method === 'Credit' && customerField()}{notes}<p className="helper">{t('This is added to the sale of the shift, not to an account.')}</p></>;
       }
       case 'NFR': return <>{siteField()}{select('Facility', 'facility', atSite('facilities').map((f) => ({ id: f.id, name: f.name })), '', 'This site has no facilities yet.')}{field('Month', 'period', 'month', (shift?.date ?? today()).slice(0, 7))}
         {field('Due date', 'due', 'date', shift?.date ?? today())}{field('Amount billed (PKR)', 'amount', 'number')}{field('Amount received now (PKR)', 'received', 'number', 0)}{Number(values.received) > 0 && accountField()}{notes}</>;

@@ -149,7 +149,10 @@ await ok(ADMIN, 'supplier payment', 'Transaction', { site: 'North', type: 'Suppl
 await no(M1, 'more packs than in stock', 'Sale', { product: OIL, qty: 11, account: CASH }, /Only 10 in stock/);
 await no(M2, 'packs from another site', 'Sale', { product: OIL, qty: 1, account: CASHS }, /Open a shift/);
 await ok(M1, 'packs received', 'Receipt', { product: OIL, qty: 5, party: 'Zic', reference: 'L1', date: day(-1) });
-await ok(M1, 'lubricant sale', 'Sale', { product: OIL, qty: 2, account: CASH, method: 'Cash' });
+// It is part of the sale of the shift, so no account is needed and one that is sent is left out.
+{ const sold = await ok(M1, 'lubricant sale', 'Sale', { product: OIL, qty: 1, method: 'Cash' }), old = await ok(M1, 'lubricant sale with an account', 'Sale', { product: OIL, qty: 1, account: CASH, method: 'Bank' });
+  eq((await ws(M1)).sales.filter((r) => [sold, old].includes(r.id)).map((r) => [r.method, r.account ?? null, r.customer ?? null]).sort(), [['Bank', null, null], ['Cash', null, null]], 'a lubricant sale has no account');
+  await no(M1, 'lubricant paid another way', 'Sale', { product: OIL, qty: 1, method: 'Barter' }, /how it was paid/); await no(M1, 'lubricant on credit to nobody', 'Sale', { product: OIL, qty: 1, method: 'Credit' }, /./); }
 await ok(M1, 'lubricant on credit', 'Sale', { product: OIL, qty: 1, customer: CUST, method: 'Credit' });
 await no(M1, 'half a pack', 'Sale', { product: OIL, qty: 0.5, account: CASH }, /at most 0 decimal/);
 await no(M1, 'lubricant over the limit', 'Sale', { product: OIL, qty: 12, customer: CUST, method: 'Credit' }, /credit limit/);
@@ -188,7 +191,7 @@ await ok(M1, 'split', 'Sales split', { row: S1, split: { [PET]: { credit: 100, c
 // Figures match the database's own balances
 w = await ws(ADMIN);
 { const bal = Object.fromEntries((await as(ADMIN, 'select account_id, balance from account_balances')).map((r) => [r.account_id, r.balance]));
-  eq(bal[BANK], 5000 - 1000 + 1000, 'bank balance'); eq(+bal[CASH].toFixed(6), +(1000.1234567 + (revenue - credit) + 500 - 5000 + 2 * 6000.55 + 4000).toFixed(6), 'cash balance'); }
+  eq(bal[BANK], 5000 - 1000 + 1000, 'bank balance'); eq(+bal[CASH].toFixed(6), +(1000.1234567 + (revenue - credit) + 500 - 5000 + 4000).toFixed(6), 'cash balance'); }
 await ok(M1, 'close shift', 'Close shift', { row: S1, notes: 'ok' });
 await no(M1, 'reading in a closed shift', 'Reading', { row: N1, closing: 1900, testing: 0 }, /Open a shift/);
 await no(ADMIN, 'void in a closed shift', 'Void', { row: CR, notes: 'x' }, /Open a shift/);

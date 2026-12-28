@@ -65,8 +65,8 @@ export function cashInHand(db: Row, site: string, { from, to, shiftIds }: DateRa
   const income = fuel + lubricants + rentBilled;
   const expenses = sum(transactions.filter((r) => r.type === 'Expense'), (r) => r.amount);
   const credit = sum(inPeriod(creditPurchases(db)), (r) => r.amount);
-  /** Part of the sale, but it never reached the drawer: rent not received in cash, and lubricants paid into a bank account. */
-  const notInCash = rentBilled - sum(rent.filter((r) => billed.has(r.bill)), (r) => r.amount) + sum(sales.filter((r) => r.account && !cashAccounts.has(r.account)), (r) => r.qty * r.rate);
+  /** Part of the sale, but it never reached the drawer: rent not received in cash, and lubricants paid by bank. Sales saved before 2026-12-29 have an account, later ones only how they were paid. */
+  const notInCash = rentBilled - sum(rent.filter((r) => billed.has(r.bill)), (r) => r.amount) + sum(sales.filter((r) => r.account ? !cashAccounts.has(r.account) : r.method === 'Bank'), (r) => r.qty * r.rate);
   const fromCustomers = sum(transactions.filter((r) => r.type === 'Customer Payment' && cashAccounts.has(r.account)), (r) => r.amount);
   const earlierRent = sum(rent.filter((r) => !billed.has(r.bill)), (r) => r.amount);
   return { fuel, lubricants, rentBilled, income, expenses, credit, notInCash, fromCustomers, earlierRent, inHand: income - expenses - credit - notInCash + fromCustomers + earlierRent };
